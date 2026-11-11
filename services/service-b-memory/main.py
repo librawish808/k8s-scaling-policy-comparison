@@ -11,10 +11,14 @@ import metrics
 app = FastAPI()
 
 SERVICE_NAME = "service-b-memory"
-DEFAULT_SIZE_MB = 20  # 로컬 임시값, 클러스터 노드(4GB) 기준 예비 실험에서 재보정
-MAX_SIZE_MB = 200
-# 메모리 할당 자체는 매우 빨라서 size_mb만으로는 비교 가능한 처리 시간을 만들 수 없다.
-# size_mb(메모리 사용량)와 보유 시간(처리 시간)을 독립 변수로 분리한다.
+DEFAULT_SIZE_MB = 20  # 임시값, 클러스터 노드(4GB) 기준 예비 실험에서 재보정
+# 상한 근거 (컨테이너 CPU 1코어 측정): 채우기(memset)는 GIL을 잡고 약 1ms/MB가 걸려
+# 그동안 /health도 못 받는다. size 20은 동시 5개에서도 /health p99 약 2ms지만,
+# size 50은 동시 5개에서 p50 약 50ms, size 100은 동시 5개에서 p50 약 200ms로 밀린다.
+# 상한을 100으로 두면 채우기 시간(약 100ms)이 hold(100ms)를 넘지 않는다.
+MAX_SIZE_MB = 100
+# 보유 시간(처리 시간)과 메모리 사용량(size_mb)은 독립 변수로 분리한다.
+# 단, 채우기 시간은 size_mb에 비례하므로 완전한 분리는 아니고 size가 클수록 약해진다.
 # 통제 변수이므로 쿼리로 받지 않고 환경변수로만 바꿀 수 있게 한다 (기본 100ms).
 HOLD_MS = int(os.environ.get("HOLD_MS", "100"))
 

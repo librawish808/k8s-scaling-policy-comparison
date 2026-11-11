@@ -73,13 +73,14 @@ export function sendWork() {
     tags: { phase, service: SERVICE_NAME },
   };
 
-  const response = http.request(METHOD, `${BASE_URL}${ENDPOINT}`, PAYLOAD, params);
+  const body = METHOD === 'GET' || METHOD === 'HEAD' ? null : PAYLOAD;
+  const response = http.request(METHOD, `${BASE_URL}${ENDPOINT}`, body, params);
 
   check(response, {
     'status is 2xx': (r) => r.status >= 200 && r.status < 300,
-    'response contains success=true': (r) => {
+    'response service matches target': (r) => {
       try {
-        return r.json('success') === true;
+        return r.json('service') === SERVICE_NAME;
       } catch (_) {
         return false;
       }

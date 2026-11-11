@@ -8,6 +8,7 @@ const METHOD = (__ENV.METHOD || 'POST').toUpperCase();
 const PAYLOAD = __ENV.PAYLOAD_BASE64
   ? encoding.b64decode(__ENV.PAYLOAD_BASE64, 'std', 's')
   : (__ENV.PAYLOAD || JSON.stringify({ delay_ms: 20 }));
+const SERVICE_NAME = __ENV.SERVICE_NAME || 'mock';
 const P95_LIMIT_MS = Number(__ENV.P95_LIMIT_MS || 1000);
 
 export const options = {
@@ -22,10 +23,11 @@ export const options = {
 export default function () {
   const params = {
     headers: { 'Content-Type': 'application/json' },
-    tags: { service: __ENV.SERVICE_NAME || 'mock', phase: 'smoke' },
+    tags: { service: SERVICE_NAME, phase: 'smoke' },
   };
 
-  const response = http.request(METHOD, `${BASE_URL}${ENDPOINT}`, PAYLOAD, params);
+  const body = METHOD === 'GET' || METHOD === 'HEAD' ? null : PAYLOAD;
+  const response = http.request(METHOD, `${BASE_URL}${ENDPOINT}`, body, params);
 
   if (response.status < 200 || response.status >= 300) {
     console.error(
@@ -36,9 +38,9 @@ export default function () {
 
   check(response, {
     'status is 2xx': (r) => r.status >= 200 && r.status < 300,
-    'response contains success=true': (r) => {
+    'response service matches target': (r) => {
       try {
-        return r.json('success') === true;
+        return r.json('service') === SERVICE_NAME;
       } catch (_) {
         return false;
       }

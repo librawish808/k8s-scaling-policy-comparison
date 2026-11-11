@@ -118,6 +118,18 @@ monitoring/grafana/dashboards/load-test-dashboard.json
 
 Payload는 Windows PowerShell에서 JSON 따옴표가 사라지는 문제를 피하기 위해 실행 스크립트에서 Base64로 변환해 k6에 전달합니다.
 
+### CPU 중심 서비스 로컬 예시
+
+CPU 중심 서비스를 로컬 8001번 포트에 실행한 경우 다음처럼 테스트합니다.
+
+```powershell
+.\monitoring\k6\run-smoke.ps1 `
+  -BaseUrl "http://localhost:8001" `
+  -Endpoint "/work?iterations=100000" `
+  -Method "GET" `
+  -ServiceName "service-a-cpu"
+```
+
 ## 종료
 
 ```powershell

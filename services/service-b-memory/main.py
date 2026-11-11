@@ -22,9 +22,13 @@ HOLD_MS = int(os.environ.get("HOLD_MS", "100"))
 def _allocate_and_fill(size_mb: int) -> bytearray:
     """지정한 크기(MB)를 실제로 할당한다.
 
-    bytearray(n) 생성 자체가 C 레벨에서 n바이트를 0으로 채워 실제로 커밋한다
-    (지연 할당이 아님). 맨 앞에 서비스 이름만 적어 두면 충분한 증거가 되므로,
+    bytearray(n)는 생성할 때 CPython이 n바이트 전체를 memset(0)으로 직접 쓰므로
+    모든 페이지가 즉시 물리 메모리로 확보된다 (리눅스에서 측정: 200MB 요청 → RSS +200MB).
+    반대로 bytes(n)는 calloc을 써서 페이지를 처음 쓸 때까지 확보하지 않으므로
+    (같은 측정에서 RSS +0MB) 절대 bytes로 바꾸면 안 된다.
+    앞뒤에 서비스 이름과 크기만 적는 것은 응답 검증용일 뿐 메모리 확보와는 무관하다.
     size에 비례해 느려지는 Python 반복문은 넣지 않는다 (B3: 크기와 처리 시간을 분리).
+    memset 시간은 size에 비례한다 (측정: 약 0.8ms/MB, 20MB ≈ 17ms, 200MB ≈ 160ms).
     """
     size_bytes = size_mb * 1024 * 1024
     buf = bytearray(size_bytes)

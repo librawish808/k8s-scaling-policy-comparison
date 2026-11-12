@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: service-a
-          image: 10.0.2.10:5000/service-a-cpu:v1
+          image: 10.0.2.10:5000/service-a-cpu:0.2.0
           ports:
             - containerPort: 8000
           resources:

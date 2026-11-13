@@ -15,8 +15,17 @@ param(
 
 $ErrorActionPreference = "Stop"
 $loadTestDir = $PSScriptRoot
-$resultFile = "results/$ServiceName-scenario-summary.json"
+$resultDir = Join-Path $loadTestDir "results"
+New-Item -ItemType Directory -Path $resultDir -Force | Out-Null
+
+# 실행 조건과 시각을 파일명에 포함해 이전 실험 결과가 덮어써지지 않게 한다.
+$safeServiceName = $ServiceName -replace '[^a-zA-Z0-9._-]', '-'
+$runTimestamp = Get-Date -Format "yyyyMMdd-HHmmssfff"
+$resultFileName = "$safeServiceName-n$NormalRate-s$SpikeRate-r$RecoveryRate-$runTimestamp.json"
+$resultFile = "results/$resultFileName"
 $payloadBase64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Payload))
+
+Write-Host "k6 결과 저장 파일: monitoring/k6/$resultFile"
 
 $environment = @(
     "BASE_URL=$BaseUrl",

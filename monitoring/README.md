@@ -1,134 +1,163 @@
-# 부하 테스트 및 모니터링 환경
+# Kubernetes 서비스 부하 테스트 및 모니터링
 
-실제 서비스와 Kubernetes 배포 환경이 준비되기 전에 k6, Prometheus, Grafana의 연결 과정을 먼저 확인하기 위해 만든 환경입니다.
-
-현재는 로컬 Mock API를 대상으로 테스트합니다. 실제 서비스가 준비되면 주소, API 경로, 요청 본문과 Prometheus 쿼리를 서비스에 맞게 변경할 예정입니다.
-
-## 구성
+CPU·메모리·DB 중심 서비스를 Kubernetes에 배포한 뒤, k6로 정상 → 급증 → 복귀 부하를 생성하고 Prometheus·Grafana로 성능 변화를 관측하는 환경입니다.
 
 ```text
-k6 → 테스트 대상 API
-             ↓ /metrics
-         Prometheus → Grafana
+k6 ──Tailscale/NodePort──▶ Kubernetes 서비스 A·B·C
+                                    │ /metrics
+                                    ▼
+                              Prometheus ──▶ Grafana
 ```
 
-- `monitoring/k6/`: k6 테스트 코드와 PowerShell 실행 스크립트
-  - `smoke.js`: API 연결과 응답 형식을 짧게 확인
+## 디렉터리 구성
+
+- `monitoring/k6/`
+  - `smoke.js`: 서비스 연결, HTTP 상태 코드, 응답 서비스명 확인
   - `scenario.js`: 정상 → 급증 → 복귀 부하 실행
-- `monitoring/mock/`: 실제 서비스 대신 사용하는 로컬 API와 테스트 코드
-- `monitoring/grafana/`: Grafana 데이터 소스 설정과 대시보드 JSON
-- `monitoring/docker-compose.yml`: Prometheus, Grafana 실행 설정
+  - `run-smoke.ps1`, `run-scenario.ps1`: PowerShell 실행 스크립트
+- `monitoring/grafana/`: 데이터 소스 설정과 기본 대시보드 JSON
+- `monitoring/prometheus.yml`: Prometheus 수집 대상 설정
+- `monitoring/docker-compose.yml`: 로컬 Prometheus·Grafana 실행 환경
+- `monitoring/mock/`: 실제 서비스 없이 도구 연결만 확인할 때 사용하는 선택적 Mock API
 
-Mock API는 실제 서비스가 준비되기 전에도 부하 생성부터 지표 수집, 시각화까지 전체 흐름을 확인하기 위해 사용합니다. 부하량과 서비스 주소 등은 실행 옵션으로 분리해 실제 서비스 연동 시 코드를 전부 수정하지 않도록 했습니다.
+## 1. 서비스 접속 확인
 
-## 1. 모니터링 환경 실행
+클러스터 담당자에게 서비스별 Tailscale IP, NodePort, 작업 API 정보를 전달받습니다. 테스트 전 다음 엔드포인트가 응답하는지 확인합니다.
 
-Docker Desktop을 실행한 뒤 프로젝트 루트에서 실행합니다.
+```powershell
+Invoke-RestMethod "http://<TAILSCALE_IP>:<NODEPORT>/health"
+Invoke-WebRequest "http://<TAILSCALE_IP>:<NODEPORT>/metrics"
+```
+
+- `/health`: 서비스 상태 확인
+- `/work`: 부하를 발생시키는 작업 요청
+- `/metrics`: Prometheus 애플리케이션 지표
+
+## 2. Prometheus 대상 설정
+
+`monitoring/prometheus.yml`에 실제 서비스 대상을 등록합니다.
+
+```yaml
+- job_name: service-a-cpu
+  scheme: http
+  metrics_path: /metrics
+  static_configs:
+    - targets: ["<TAILSCALE_IP>:<NODEPORT>"]
+      labels:
+        service: service-a-cpu
+```
+
+서비스 B·C도 서로 다른 `job_name`, 주소, `service` 라벨로 추가합니다.
+
+> 이 방식은 단일 Pod 예비 실험용입니다. HPA로 Pod가 여러 개가 되면 NodePort 뒤의 서로 다른 Pod 지표가 섞일 수 있으므로, 본 실험에서는 클러스터 내부 Prometheus와 PodMonitor 또는 ServiceMonitor를 이용해 각 Pod를 개별 수집해야 합니다.
+
+## 3. 모니터링 환경 실행
+
+Docker Desktop을 실행한 뒤 프로젝트 루트에서 다음 명령을 실행합니다.
 
 ```powershell
 docker compose -f .\monitoring\docker-compose.yml up -d
+docker compose -f .\monitoring\docker-compose.yml restart prometheus
 ```
 
 - Prometheus: `http://localhost:9090`
+- Prometheus Targets: `http://localhost:9090/targets`
 - Grafana: `http://localhost:3000`
 - Grafana 초기 계정: `admin / admin`
 
-Prometheus와 Grafana 데이터는 Docker 볼륨에 저장됩니다. `docker compose down` 후 다시 실행해도 유지되지만, 볼륨까지 삭제하는 `down -v`는 사용하지 않는 것이 좋습니다.
+테스트 전에 Prometheus Targets에서 대상 서비스가 `UP`인지 확인합니다.
 
-## 2. Mock API 실행
+## 4. Smoke 테스트
 
-별도의 PowerShell 창에서 실행합니다.
-
-```powershell
-python .\monitoring\mock\mock_server.py --port 8000
-```
-
-- 상태 확인: `GET http://localhost:8000/health`
-- 작업 요청: `POST http://localhost:8000/work`
-- Prometheus 지표: `GET http://localhost:8000/metrics`
-
-기본 요청 본문은 다음과 같습니다.
-
-```json
-{"delay_ms": 20}
-```
-
-`delay_ms`로 처리시간을 조절할 수 있고, `"fail": true`를 추가하면 오류 상황을 확인할 수 있습니다.
-
-## 3. Smoke 테스트
-
-Mock API가 실행 중인 상태에서 다른 PowerShell 창을 사용합니다.
+CPU 중심 서비스 A의 예시는 다음과 같습니다.
 
 ```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\monitoring\k6\run-smoke.ps1
+.\monitoring\k6\run-smoke.ps1 `
+  -BaseUrl "http://<TAILSCALE_IP>:<NODEPORT>" `
+  -Endpoint "/work?iterations=100000" `
+  -Method "GET" `
+  -ServiceName "service-a-cpu"
 ```
 
-Smoke 테스트는 HTTP 상태 코드와 성공 응답 형식을 확인합니다. PC에 k6가 설치되어 있으면 로컬 k6를 사용하고, 설치되어 있지 않으면 Docker k6를 사용합니다.
+`ServiceName`은 서비스 응답의 `service` 필드와 일치해야 합니다. Smoke 테스트에서 상태 코드와 서비스명 검증이 모두 통과한 뒤 본 시나리오를 실행합니다.
 
-## 4. 정상 → 급증 → 복귀 테스트
+## 5. 정상 → 급증 → 복귀 테스트
+
+CPU 서비스의 예비 실험 예시는 다음과 같습니다.
 
 ```powershell
-.\monitoring\k6\run-scenario.ps1
+.\monitoring\k6\run-scenario.ps1 `
+  -BaseUrl "http://<TAILSCALE_IP>:<NODEPORT>" `
+  -Endpoint "/work?iterations=100000" `
+  -Method "GET" `
+  -ServiceName "service-a-cpu" `
+  -NormalRate 5 `
+  -SpikeRate 21 `
+  -RecoveryRate 5 `
+  -NormalSeconds 60 `
+  -SpikeSeconds 60 `
+  -RecoverySeconds 60 `
+  -P95LimitMs 200
 ```
 
-현재 기본값은 환경 동작 확인을 위한 임시 설정입니다.
+`P95LimitMs`는 부하 생성 방식에는 영향을 주지 않고 실행 종료 시 통과·실패만 판정합니다. 서비스별 예비 실험으로 단일 Pod 처리량과 SLO를 정한 뒤 같은 기준을 반복 실험에 사용합니다.
 
-| 구간 | 요청률 | 시간 |
-|---|---:|---:|
-| 정상 | 5 req/s | 15초 |
-| 급증 | 15 req/s | 15초 |
-| 복귀 | 5 req/s | 20초 |
+## 6. 결과 파일
 
-결과 요약은 `monitoring/k6/results/`에 JSON으로 저장됩니다. p95 1,000ms 미만과 오류율 1% 미만 기준도 현재는 환경 검증을 위한 임시값이며, 실제 기준은 서비스별 예비 실험 후 정합니다.
+결과는 `monitoring/k6/results/`에 JSON으로 저장되며 Git에는 포함되지 않습니다.
 
-## 5. Grafana 대시보드
+```text
+<서비스명>-n<정상RPS>-s<급증RPS>-r<복귀RPS>-<실행시각>.json
+```
 
-현재 대시보드에는 초당 요청 수, 평균 처리시간, 오류율 패널이 있습니다.
+JSON에는 다음 정보가 포함됩니다.
 
-대시보드 백업 파일:
+- 실행 주소, API, HTTP 방식
+- 정상·급증·복귀 요청률과 구간 시간
+- 전체 응답시간과 오류율
+- 구간별 평균·p90·p95·최대 응답시간
+- 구간별 오류율
+- checks, VU, dropped iteration
+
+반복 실험에서는 p95뿐 아니라 오류율, dropped iteration, 최대 VU와 복귀 구간 성능을 함께 확인합니다.
+
+## 7. Grafana 대시보드
+
+대시보드의 기본 패널은 다음과 같습니다.
+
+- 초당 요청 수
+- 서버 내부 평균 작업시간
+- 서버 내부 p95 작업시간
+- 오류율
+
+정책 비교 실험에서는 다음 Kubernetes 지표도 추가합니다.
+
+- Pod CPU·메모리 사용량
+- 현재 Pod 수
+- HPA current/desired replica 수
+- Pending Pod와 CPU throttling
+
+Grafana의 서버 처리시간은 애플리케이션 내부 지표이고, k6 응답시간은 네트워크와 서버 대기시간까지 포함합니다. 사용자 관점의 성능 비교에는 k6의 급증 구간 p95를 우선 사용합니다.
+
+기본 대시보드 파일은 다음 위치에 있습니다.
 
 ```text
 monitoring/grafana/dashboards/load-test-dashboard.json
 ```
 
-다른 Grafana에서 사용할 경우 `Dashboards -> New -> Import`에서 JSON 파일을 가져오고 Prometheus 데이터 소스를 선택합니다. 실제 서비스 연동 시에는 패널 배치와 단위는 그대로 사용하고, 서비스에서 제공하는 지표명과 라벨에 맞춰 Prometheus 쿼리를 변경합니다.
+다른 Grafana에서는 `Dashboards → New → Import`에서 JSON을 가져온 뒤 Prometheus 데이터 소스를 선택합니다.
 
-## 6. 실제 서비스 연결
+## 8. 선택 사항: 로컬 Mock API
 
-서비스가 로컬 또는 Kubernetes에 준비되면 주소와 요청 정보를 실행 옵션으로 전달합니다.
-
-```powershell
-.\monitoring\k6\run-scenario.ps1 `
-  -BaseUrl "http://서비스주소:포트" `
-  -Endpoint "/API경로" `
-  -Method "POST" `
-  -Payload '{"요청":"값"}' `
-  -ServiceName "서비스명"
-```
-
-실제 서비스 연동 시 확인하거나 변경할 항목은 다음과 같습니다.
-
-- 서비스 주소와 포트
-- API 경로와 HTTP 방식
-- 요청 본문과 성공 응답 형식
-- 정상 및 급증 요청률과 구간 시간
-- p95와 오류율 기준
-- Prometheus 지표명과 라벨
-
-Payload는 Windows PowerShell에서 JSON 따옴표가 사라지는 문제를 피하기 위해 실행 스크립트에서 Base64로 변환해 k6에 전달합니다.
-
-### CPU 중심 서비스 로컬 예시
-
-CPU 중심 서비스를 로컬 8001번 포트에 실행한 경우 다음처럼 테스트합니다.
+Kubernetes 서비스에 접속할 수 없을 때 k6·Prometheus·Grafana 자체 동작만 확인하는 용도입니다.
 
 ```powershell
-.\monitoring\k6\run-smoke.ps1 `
-  -BaseUrl "http://localhost:8001" `
-  -Endpoint "/work?iterations=100000" `
-  -Method "GET" `
-  -ServiceName "service-a-cpu"
+python .\monitoring\mock\mock_server.py --port 8000
+.\monitoring\k6\run-smoke.ps1
+.\monitoring\k6\run-scenario.ps1
 ```
+
+Mock 결과는 실제 서비스 성능 분석에 사용하지 않습니다.
 
 ## 종료
 
@@ -136,5 +165,4 @@ CPU 중심 서비스를 로컬 8001번 포트에 실행한 경우 다음처럼 �
 docker compose -f .\monitoring\docker-compose.yml down
 ```
 
-Mock API는 실행 중인 PowerShell 창에서 `Ctrl+C`로 종료합니다.
-
+Prometheus와 Grafana 데이터는 Docker 볼륨에 유지됩니다. 데이터까지 삭제하는 `down -v`는 초기화가 필요한 경우에만 사용합니다.

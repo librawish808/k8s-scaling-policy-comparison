@@ -62,6 +62,12 @@ export const options = {
   thresholds: {
     http_req_failed: ['rate<0.01'],
     http_req_duration: [`p(95)<${P95_LIMIT_MS}`],
+    'http_req_failed{phase:normal}': ['rate<0.01'],
+    'http_req_failed{phase:spike}': ['rate<0.01'],
+    'http_req_failed{phase:recovery}': ['rate<0.01'],
+    'http_req_duration{phase:normal}': [`p(95)<${P95_LIMIT_MS}`],
+    'http_req_duration{phase:spike}': [`p(95)<${P95_LIMIT_MS}`],
+    'http_req_duration{phase:recovery}': [`p(95)<${P95_LIMIT_MS}`],
     checks: ['rate>0.99'],
   },
 };
@@ -89,6 +95,20 @@ export function sendWork() {
 }
 
 export function handleSummary(data) {
+  data.test_config = {
+    base_url: BASE_URL,
+    endpoint: ENDPOINT,
+    method: METHOD,
+    service_name: SERVICE_NAME,
+    normal_rate: NORMAL_RATE,
+    spike_rate: SPIKE_RATE,
+    recovery_rate: RECOVERY_RATE,
+    normal_seconds: NORMAL_SECONDS,
+    spike_seconds: SPIKE_SECONDS,
+    recovery_seconds: RECOVERY_SECONDS,
+    p95_limit_ms: P95_LIMIT_MS,
+  };
+
   const summary = JSON.stringify(data, null, 2);
   return {
     stdout: `${summary}\n`,

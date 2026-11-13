@@ -3,4 +3,5 @@ __pycache__/
 monitoring/k6/results/*.json
 monitoring/k6/results/*.csv
 monitoring/data/
+monitoring/experiment-notes.md
 

@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+monitoring/k6/results/*.json
+monitoring/k6/results/*.csv
+monitoring/data/
+monitoring/experiment-notes.md
+

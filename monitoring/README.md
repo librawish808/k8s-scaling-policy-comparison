@@ -107,7 +107,7 @@ kubectl apply -f .\monitoring\service-metrics.yaml
 http://100.122.38.87:30300
 ```
 
-대시보드 이름은 `팀09 서비스 부하 및 Pod 모니터링`입니다.
+대시보드 이름은 `서비스 부하 및 Pod 모니터링`입니다.
 
 ```text
 http://100.122.38.87:30300/d/team09-load-monitoring/5f98f59

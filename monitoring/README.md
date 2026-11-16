@@ -4,9 +4,14 @@ CPU·메모리·DB 중심 서비스를 Kubernetes에 배포한 뒤, k6로 정상
 
 ```text
 k6 ──Tailscale/NodePort──▶ Kubernetes 서비스 A·B·C
-                                    │ /metrics
-                                    ▼
-                              Prometheus ──▶ Grafana
+                                      │ /metrics
+                                      ▼
+                             ServiceMonitor
+                                      │
+kube-state-metrics ───────────────────┤
+kubelet/cAdvisor ─────────────────────┤
+                                      ▼
+                         클러스터 Prometheus ──▶ 원격 Grafana
 ```
 
 ## 디렉터리 구성
@@ -16,8 +21,10 @@ k6 ──Tailscale/NodePort──▶ Kubernetes 서비스 A·B·C
   - `scenario.js`: 정상 → 급증 → 복귀 부하 실행
   - `run-smoke.ps1`, `run-scenario.ps1`: PowerShell 실행 스크립트
 - `monitoring/grafana/`: 데이터 소스 설정과 기본 대시보드 JSON
-- `monitoring/prometheus.yml`: Prometheus 수집 대상 설정
-- `monitoring/docker-compose.yml`: 로컬 Prometheus·Grafana 실행 환경
+- `monitoring/service-metrics.yaml`: A·B·C 메트릭 Service와 ServiceMonitor
+- `monitoring/values.yaml`: kube-prometheus-stack 설치 설정
+- `monitoring/prometheus.yml`: 단일 Pod 예비 확인용 로컬 Prometheus 수집 설정
+- `monitoring/docker-compose.yml`: 선택적으로 사용하는 로컬 Prometheus·Grafana 환경
 - `monitoring/mock/`: 실제 서비스 없이 도구 연결만 확인할 때 사용하는 선택적 Mock API
 
 ## 1. 서비스 접속 확인
@@ -33,9 +40,50 @@ Invoke-WebRequest "http://<TAILSCALE_IP>:<NODEPORT>/metrics"
 - `/work`: 부하를 발생시키는 작업 요청
 - `/metrics`: Prometheus 애플리케이션 지표
 
-## 2. Prometheus 대상 설정
+현재 실험 환경은 다음 주소를 사용합니다.
 
-`monitoring/prometheus.yml`에 실제 서비스 대상을 등록합니다.
+| 서비스 | 주소 | 작업 API | k6 서비스명 |
+|---|---|---|---|
+| A (CPU) | `http://100.122.38.87:30254` | `/work?iterations=100000` | `service-a-cpu` |
+| B (Memory) | `http://100.122.38.87:30327` | `/work?size_mb=20` | `service-b-memory` |
+| C (DB) | `http://100.122.38.87:31192` | `/work?rows=100000` | `service-c-db` |
+
+NodePort 또는 Tailscale IP가 변경되면 실행 인자와 로컬 `prometheus.yml`을 함께 수정합니다.
+
+## 2. 클러스터 Prometheus 수집 설정
+
+본 실험에서는 kube-prometheus-stack 기반의 클러스터 Prometheus를 사용합니다.
+
+- `monitoring/values.yaml`
+  - Prometheus 수집 주기: 15초
+  - 데이터 보관 기간: 3일
+  - kube-state-metrics, kubelet, Node Exporter 활성화
+  - Prometheus·Grafana requests/limits 설정
+- `monitoring/service-metrics.yaml`
+  - A·B·C의 `/metrics`를 노출하는 전용 Service 생성
+  - `ServiceMonitor`로 각 Pod의 애플리케이션 지표 수집
+
+재구성 시 사용하는 명령 예시는 다음과 같습니다.
+
+```powershell
+helm upgrade --install monitoring-stack prometheus-community/kube-prometheus-stack `
+  --namespace monitoring `
+  --create-namespace `
+  -f .\monitoring\values.yaml
+
+kubectl apply -f .\monitoring\service-metrics.yaml
+```
+
+클러스터 Prometheus에서는 다음 정보를 함께 수집합니다.
+
+- 서비스 요청률, 평균·p95 처리시간, 오류율
+- Pod별 CPU·메모리 사용량
+- 실행 중인 Pod 수
+- 서비스 C의 애플리케이션 Pod와 PostgreSQL Pod 자원 사용량
+
+### 선택 사항: 로컬 Prometheus
+
+단일 Pod 연결 확인이나 클러스터 모니터링 장애 시에는 `monitoring/prometheus.yml`의 정적 대상을 사용할 수 있습니다.
 
 ```yaml
 - job_name: service-a-cpu
@@ -47,11 +95,27 @@ Invoke-WebRequest "http://<TAILSCALE_IP>:<NODEPORT>/metrics"
         service: service-a-cpu
 ```
 
-서비스 B·C도 서로 다른 `job_name`, 주소, `service` 라벨로 추가합니다.
+이 방식은 NodePort 뒤의 Pod를 개별 식별하기 어려우므로 HPA 정책 비교의 주 수집 방식으로 사용하지 않습니다.
 
-> 이 방식은 단일 Pod 예비 실험용입니다. HPA로 Pod가 여러 개가 되면 NodePort 뒤의 서로 다른 Pod 지표가 섞일 수 있으므로, 본 실험에서는 클러스터 내부 Prometheus와 PodMonitor 또는 ServiceMonitor를 이용해 각 Pod를 개별 수집해야 합니다.
+## 3. Grafana 접속과 로컬 모니터링 환경
 
-## 3. 모니터링 환경 실행
+### 원격 Grafana
+
+본 실험의 공용 Grafana는 Tailscale 연결 후 다음 주소에서 접속합니다.
+
+```text
+http://100.122.38.87:30300
+```
+
+대시보드 이름은 `팀09 서비스 부하 및 Pod 모니터링`입니다.
+
+```text
+http://100.122.38.87:30300/d/team09-load-monitoring/5f98f59
+```
+
+같은 원격 Grafana에 로그인한 팀원은 별도 Import 없이 대시보드를 볼 수 있습니다. 계정 정보는 저장소에 기록하지 않고 팀 내부에서 별도로 공유합니다.
+
+### 선택 사항: 로컬 Prometheus·Grafana
 
 Docker Desktop을 실행한 뒤 프로젝트 루트에서 다음 명령을 실행합니다.
 
@@ -123,17 +187,22 @@ JSON에는 다음 정보가 포함됩니다.
 
 ## 7. Grafana 대시보드
 
-대시보드의 기본 패널은 다음과 같습니다.
+프로젝트 대시보드는 위쪽에 서비스 성능 4개, 아래쪽에 Kubernetes 자원 3개 패널을 배치합니다.
 
-- 초당 요청 수
-- 서버 내부 평균 작업시간
-- 서버 내부 p95 작업시간
-- 오류율
+- 서비스별 초당 요청 수
+- 서비스별 평균 처리시간
+- 서비스별 p95 처리시간
+- 서비스별 오류율
+- Pod별 CPU 사용량
+- Pod별 메모리 사용량
+- 서비스별 실행 중인 Pod 수
 
-정책 비교 실험에서는 다음 Kubernetes 지표도 추가합니다.
+서비스 C는 애플리케이션 Pod와 PostgreSQL Pod를 함께 사용하므로 CPU·메모리·Pod 수 패널에서 두 시계열로 표시됩니다.
 
-- Pod CPU·메모리 사용량
-- 현재 Pod 수
+애플리케이션 지표는 Prometheus의 `service` 라벨로 A·B·C를 구분하며, Grafana 쿼리는 `by (service)`로 집계합니다. Pod 지표는 `pod` 또는 파생한 `workload` 라벨로 구분합니다.
+
+후속 정책 비교에서는 필요에 따라 다음 패널을 추가합니다.
+
 - HPA current/desired replica 수
 - Pending Pod와 CPU throttling
 
@@ -147,7 +216,21 @@ monitoring/grafana/dashboards/load-test-dashboard.json
 
 다른 Grafana에서는 `Dashboards → New → Import`에서 JSON을 가져온 뒤 Prometheus 데이터 소스를 선택합니다.
 
-## 8. 선택 사항: 로컬 Mock API
+GitHub에 JSON을 올리는 것만으로 Grafana에 자동 반영되지는 않습니다. 같은 원격 Grafana에서는 서버에 저장된 대시보드를 사용하고, 다른 Grafana 인스턴스에서는 JSON을 직접 Import합니다. 원격 Grafana UI에서 패널을 수정한 경우 최신 구성을 다시 Export하여 JSON도 함께 갱신합니다.
+
+## 8. 실험 결과 보존
+
+클러스터 Prometheus의 보관 기간은 3일입니다. 각 실험 직후 다음 항목을 보존합니다.
+
+- Grafana 시간 범위를 실험 구간에 맞춘 화면 캡처
+- k6 JSON 결과 파일
+- 서비스명, API 입력값, 정상·급증·복귀 RPS와 구간 시간
+- 평균·p95·오류율·dropped iteration
+- Pod 수, CPU·메모리 사용량과 HPA 설정
+
+Grafana의 서버 처리시간은 애플리케이션 내부 지표이며, k6 응답시간은 네트워크와 애플리케이션 대기시간까지 포함합니다. SLO 통과 여부는 k6의 급증 구간 p95·오류율·dropped iteration을 우선 사용하고, Prometheus 지표는 원인 분석에 사용합니다.
+
+## 9. 선택 사항: 로컬 Mock API
 
 Kubernetes 서비스에 접속할 수 없을 때 k6·Prometheus·Grafana 자체 동작만 확인하는 용도입니다.
 

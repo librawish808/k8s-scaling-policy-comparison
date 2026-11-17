@@ -113,6 +113,12 @@ http://100.122.38.87:30300
 http://100.122.38.87:30300/d/team09-load-monitoring/5f98f59
 ```
 
+서비스 C의 DB 내부 병목을 확인할 때는 `서비스 C DB 상세 모니터링` 대시보드를 사용합니다.
+
+```text
+http://100.122.38.87:30300/d/team09-service-c-db/8cb63e6
+```
+
 같은 원격 Grafana에 로그인한 팀원은 별도 Import 없이 대시보드를 볼 수 있습니다. 계정 정보는 저장소에 기록하지 않고 팀 내부에서 별도로 공유합니다.
 
 ### 선택 사항: 로컬 Prometheus·Grafana
@@ -208,11 +214,15 @@ JSON에는 다음 정보가 포함됩니다.
 
 Grafana의 서버 처리시간은 애플리케이션 내부 지표이고, k6 응답시간은 네트워크와 서버 대기시간까지 포함합니다. 사용자 관점의 성능 비교에는 k6의 급증 구간 p95를 우선 사용합니다.
 
-기본 대시보드 파일은 다음 위치에 있습니다.
+대시보드 파일은 다음 위치에 있습니다.
 
 ```text
 monitoring/grafana/dashboards/load-test-dashboard.json
+monitoring/grafana/dashboards/service-c-db-dashboard.json
 ```
+
+- `load-test-dashboard.json`: A·B·C의 요청 성능과 Pod CPU·메모리·Pod 수 비교
+- `service-c-db-dashboard.json`: DB 풀 연결·대기, 쿼리 p95, 오류 원인과 PostgreSQL CPU 분석
 
 다른 Grafana에서는 `Dashboards → New → Import`에서 JSON을 가져온 뒤 Prometheus 데이터 소스를 선택합니다.
 

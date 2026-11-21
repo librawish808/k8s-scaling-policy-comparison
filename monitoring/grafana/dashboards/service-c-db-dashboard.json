@@ -386,7 +386,7 @@
     "to": "now"
   },
   "timezone": "browser",
-  "title": "팀09 서비스 C DB 상세 모니터링",
+  "title": "서비스 C DB 상세 모니터링",
   "uid": "team09-service-c-db",
   "version": 0
 }

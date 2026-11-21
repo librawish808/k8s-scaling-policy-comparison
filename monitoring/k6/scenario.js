@@ -107,6 +107,8 @@ export function handleSummary(data) {
     spike_seconds: SPIKE_SECONDS,
     recovery_seconds: RECOVERY_SECONDS,
     p95_limit_ms: P95_LIMIT_MS,
+    pre_allocated_vus: PRE_ALLOCATED_VUS,
+    max_vus: MAX_VUS,
   };
 
   const summary = JSON.stringify(data, null, 2);

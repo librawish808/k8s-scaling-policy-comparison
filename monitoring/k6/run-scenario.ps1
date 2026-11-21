@@ -10,7 +10,9 @@ param(
     [int]$NormalSeconds = 15,
     [int]$SpikeSeconds = 15,
     [int]$RecoverySeconds = 20,
-    [int]$P95LimitMs = 1000
+    [int]$P95LimitMs = 1000,
+    [int]$PreAllocatedVUs = 20,
+    [int]$MaxVUs = 100
 )
 
 $ErrorActionPreference = "Stop"
@@ -24,6 +26,14 @@ $runTimestamp = Get-Date -Format "yyyyMMdd-HHmmssfff"
 $resultFileName = "$safeServiceName-n$NormalRate-s$SpikeRate-r$RecoveryRate-$runTimestamp.json"
 $resultFile = "results/$resultFileName"
 $payloadBase64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Payload))
+
+if ($PreAllocatedVUs -lt 1) {
+    throw "PreAllocatedVUs는 1 이상이어야 합니다."
+}
+
+if ($MaxVUs -lt $PreAllocatedVUs) {
+    throw "MaxVUs는 PreAllocatedVUs 이상이어야 합니다."
+}
 
 Write-Host "k6 결과 저장 파일: monitoring/k6/$resultFile"
 
@@ -40,6 +50,8 @@ $environment = @(
     "SPIKE_SECONDS=$SpikeSeconds",
     "RECOVERY_SECONDS=$RecoverySeconds",
     "P95_LIMIT_MS=$P95LimitMs",
+    "PRE_ALLOCATED_VUS=$PreAllocatedVUs",
+    "MAX_VUS=$MaxVUs",
     "RESULT_FILE=$resultFile"
 )
 

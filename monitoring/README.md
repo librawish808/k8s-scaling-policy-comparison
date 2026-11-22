@@ -3,15 +3,15 @@
 CPU·메모리·DB 중심 서비스를 Kubernetes에 배포한 뒤, k6로 정상 → 급증 → 복귀 부하를 생성하고 Prometheus·Grafana로 성능 변화를 관측하는 환경입니다.
 
 ```text
-k6 ──Tailscale/NodePort──▶ Kubernetes 서비스 A·B·C
-                                      │ /metrics
-                                      ▼
-                             ServiceMonitor
-                                      │
-kube-state-metrics ───────────────────┤
-kubelet/cAdvisor ─────────────────────┤
-                                      ▼
-                         클러스터 Prometheus ──▶ 원격 Grafana
+worker의 k6 Job ──ClusterIP──▶ Kubernetes 서비스 A·B·C
+                                           │ /metrics
+                                           ▼
+                                  ServiceMonitor
+                                           │
+kube-state-metrics ────────────────────────┤
+kubelet/cAdvisor ──────────────────────────┤
+                                           ▼
+                              클러스터 Prometheus ──▶ Grafana
 ```
 
 ## 디렉터리 구성
@@ -20,6 +20,7 @@ kubelet/cAdvisor ─────────────────────
   - `smoke.js`: 서비스 연결, HTTP 상태 코드, 응답 서비스명 확인
   - `scenario.js`: 정상 → 급증 → 복귀 부하 실행
   - `run-smoke.ps1`, `run-scenario.ps1`: PowerShell 실행 스크립트
+  - `run-job.sh`: AWS worker Node에서 Kubernetes k6 Job 실행 및 결과 회수
 - `monitoring/grafana/`: 데이터 소스 설정과 기본 대시보드 JSON
 - `monitoring/service-metrics.yaml`: A·B·C 메트릭 Service와 ServiceMonitor
 - `monitoring/values.yaml`: kube-prometheus-stack 설치 설정
@@ -29,11 +30,11 @@ kubelet/cAdvisor ─────────────────────
 
 ## 1. 서비스 접속 확인
 
-클러스터 담당자에게 서비스별 Tailscale IP, NodePort, 작업 API 정보를 전달받습니다. 테스트 전 다음 엔드포인트가 응답하는지 확인합니다.
+외부에서는 AWS 공인 IP와 NodePort로 연결 상태를 확인합니다. 이 경로의 응답시간에는 한국과 시드니 사이의 네트워크 지연이 포함되므로 최종 성능 판정에는 사용하지 않습니다.
 
 ```powershell
-Invoke-RestMethod "http://<TAILSCALE_IP>:<NODEPORT>/health"
-Invoke-WebRequest "http://<TAILSCALE_IP>:<NODEPORT>/metrics"
+Invoke-RestMethod "http://15.135.164.99:<NODEPORT>/health"
+Invoke-WebRequest "http://15.135.164.99:<NODEPORT>/metrics"
 ```
 
 - `/health`: 서비스 상태 확인
@@ -44,11 +45,11 @@ Invoke-WebRequest "http://<TAILSCALE_IP>:<NODEPORT>/metrics"
 
 | 서비스 | 주소 | 작업 API | k6 서비스명 |
 |---|---|---|---|
-| A (CPU) | `http://100.122.38.87:30254` | `/work?iterations=100000` | `service-a-cpu` |
-| B (Memory) | `http://100.122.38.87:30327` | `/work?size_mb=20` | `service-b-memory` |
-| C (DB) | `http://100.122.38.87:31192` | `/work?rows=100000` | `service-c-db` |
+| A (CPU) | `http://15.135.164.99:30254` | `/work?iterations=50000` (AWS 보정 후보) | `service-a-cpu` |
+| B (Memory) | `http://15.135.164.99:30327` | `/work?size_mb=20` | `service-b-memory` |
+| C (DB) | `http://15.135.164.99:31192` | `/work?rows=100000` | `service-c-db` |
 
-NodePort 또는 Tailscale IP가 변경되면 실행 인자와 로컬 `prometheus.yml`을 함께 수정합니다.
+최종 C1과 정책 비교에서는 `run-job.sh`가 서비스의 클러스터 내부 DNS 주소를 사용합니다. NodePort는 Smoke 테스트와 상태 확인에만 사용합니다.
 
 ## 2. 클러스터 Prometheus 수집 설정
 
@@ -101,22 +102,22 @@ kubectl apply -f .\monitoring\service-metrics.yaml
 
 ### 원격 Grafana
 
-본 실험의 공용 Grafana는 Tailscale 연결 후 다음 주소에서 접속합니다.
+본 실험의 AWS Grafana는 다음 주소에서 접속합니다.
 
 ```text
-http://100.122.38.87:30300
+http://15.135.164.99:30300
 ```
 
 대시보드 이름은 `서비스 부하 및 Pod 모니터링`입니다.
 
 ```text
-http://100.122.38.87:30300/d/team09-load-monitoring/5f98f59
+http://15.135.164.99:30300/d/team09-load-monitoring/5f98f59
 ```
 
 서비스 C의 DB 내부 병목을 확인할 때는 `서비스 C DB 상세 모니터링` 대시보드를 사용합니다.
 
 ```text
-http://100.122.38.87:30300/d/team09-service-c-db/8cb63e6
+http://15.135.164.99:30300/d/team09-service-c-db/84a4d46
 ```
 
 같은 원격 Grafana에 로그인한 팀원은 별도 Import 없이 대시보드를 볼 수 있습니다. 계정 정보는 저장소에 기록하지 않고 팀 내부에서 별도로 공유합니다.
@@ -171,6 +172,36 @@ CPU 서비스의 예비 실험 예시는 다음과 같습니다.
 ```
 
 `P95LimitMs`는 부하 생성 방식에는 영향을 주지 않고 실행 종료 시 통과·실패만 판정합니다. 서비스별 예비 실험으로 단일 Pod 처리량과 SLO를 정한 뒤 같은 기준을 반복 실험에 사용합니다.
+
+### AWS worker Kubernetes Job
+
+최종 AWS 실험에서는 manager의 메모리와 부하 생성기의 영향을 분리하기 위해 manager Docker를 사용하지 않습니다. SSM으로 manager에 접속한 뒤 저장소 루트에서 `run-job.sh`를 실행하면, 스크립트가 대상 서비스와 다른 worker를 우선 선택하고 다음 작업을 자동으로 수행합니다.
+
+- `scenario.js` ConfigMap 갱신
+- 자원 `requests/limits`가 지정된 k6 Job 생성
+- 결과 JSON·실행 로그·Node와 조건 메타데이터 회수
+- 결과 회수 후 Job 정리
+
+Service A의 AWS 작업량 보정 예시는 다음과 같습니다.
+
+```bash
+chmod +x monitoring/k6/run-job.sh
+
+./monitoring/k6/run-job.sh \
+  --service a \
+  --endpoint '/work?iterations=50000' \
+  --normal-rate 1 \
+  --spike-rate 1 \
+  --recovery-rate 1 \
+  --normal-seconds 60 \
+  --spike-seconds 120 \
+  --recovery-seconds 60 \
+  --p95-limit-ms 100 \
+  --pre-vus 10 \
+  --max-vus 40
+```
+
+보정 실행의 100ms는 최종 SLO 변경이 아니라 정상 부하의 여유를 확인하기 위한 목표입니다. Service A의 최종 p95 기준은 200ms입니다. k6가 threshold를 넘으면 스크립트도 0이 아닌 종료 코드를 반환하지만 JSON·로그·메타데이터는 먼저 저장합니다.
 
 ## 6. 결과 파일
 

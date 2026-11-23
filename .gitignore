@@ -4,6 +4,7 @@ monitoring/k6/results/*.json
 monitoring/k6/results/*.csv
 monitoring/k6/results/*.log
 monitoring/k6/results/*.meta.txt
+monitoring/k6/results/*.png
 monitoring/data/
 monitoring/experiment-notes.md
 monitoring/grafana/backups/

@@ -167,6 +167,7 @@ case "$SERVICE_KEY" in
     BASE_URL="http://service-a.${NAMESPACE}.svc.cluster.local:80"
     SERVICE_NAME="service-a-cpu"
     APP_LABEL="service-a"
+    POD_SELECTOR="app=service-a"
     DEFAULT_ENDPOINT="/work?iterations=50000"
     DEFAULT_P95_LIMIT_MS=200
     ;;
@@ -174,6 +175,7 @@ case "$SERVICE_KEY" in
     BASE_URL="http://service-b.${NAMESPACE}.svc.cluster.local:8000"
     SERVICE_NAME="service-b-memory"
     APP_LABEL="service-b"
+    POD_SELECTOR="app.kubernetes.io/name=service-b"
     DEFAULT_ENDPOINT="/work?size_mb=20"
     DEFAULT_P95_LIMIT_MS=2000
     ;;
@@ -181,6 +183,7 @@ case "$SERVICE_KEY" in
     BASE_URL="http://service-c.${NAMESPACE}.svc.cluster.local:8000"
     SERVICE_NAME="service-c-db"
     APP_LABEL="service-c"
+    POD_SELECTOR="app.kubernetes.io/name=service-c"
     DEFAULT_ENDPOINT="/work?rows=100000"
     DEFAULT_P95_LIMIT_MS=200
     ;;
@@ -218,7 +221,7 @@ MANAGER_NODE=$(hostname -s)
 mapfile -t TARGET_NODES < <(
   "${KUBECTL[@]}" get pods \
     -n "$NAMESPACE" \
-    -l "app=$APP_LABEL" \
+    -l "$POD_SELECTOR" \
     -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' | \
     awk 'NF' | sort -u
 )

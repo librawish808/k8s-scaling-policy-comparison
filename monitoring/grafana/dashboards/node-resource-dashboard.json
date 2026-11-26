@@ -248,7 +248,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (node) (kube_pod_container_resource_requests{resource=\"cpu\",unit=\"core\"}) * on (node) group_left (label_project_node_name) kube_node_labels{label_project_node_name!=\"\"}",
+          "expr": "(sum by (node) (kube_pod_container_resource_requests{resource=\"cpu\",unit=\"core\"}) or on (node) (0 * kube_node_status_allocatable{resource=\"cpu\",unit=\"core\"})) * on (node) group_left (label_project_node_name) kube_node_labels{label_project_node_name!=\"\"}",
           "legendFormat": "{{label_project_node_name}}",
           "range": true,
           "refId": "A"
@@ -307,7 +307,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(kube_node_status_allocatable{resource=\"cpu\",unit=\"core\"} - on (node) sum by (node) (kube_pod_container_resource_requests{resource=\"cpu\",unit=\"core\"})) * on (node) group_left (label_project_node_name) kube_node_labels{label_project_node_name!=\"\"}",
+          "expr": "(kube_node_status_allocatable{resource=\"cpu\",unit=\"core\"} - on (node) (sum by (node) (kube_pod_container_resource_requests{resource=\"cpu\",unit=\"core\"}) or on (node) (0 * kube_node_status_allocatable{resource=\"cpu\",unit=\"core\"}))) * on (node) group_left (label_project_node_name) kube_node_labels{label_project_node_name!=\"\"}",
           "legendFormat": "{{label_project_node_name}}",
           "range": true,
           "refId": "A"
@@ -423,7 +423,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum by (node) (kube_pod_container_resource_requests{resource=\"memory\",unit=\"byte\"}) * on (node) group_left (label_project_node_name) kube_node_labels{label_project_node_name!=\"\"}",
+          "expr": "(sum by (node) (kube_pod_container_resource_requests{resource=\"memory\",unit=\"byte\"}) or on (node) (0 * kube_node_status_allocatable{resource=\"memory\",unit=\"byte\"})) * on (node) group_left (label_project_node_name) kube_node_labels{label_project_node_name!=\"\"}",
           "legendFormat": "{{label_project_node_name}}",
           "range": true,
           "refId": "A"
@@ -482,7 +482,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "(kube_node_status_allocatable{resource=\"memory\",unit=\"byte\"} - on (node) sum by (node) (kube_pod_container_resource_requests{resource=\"memory\",unit=\"byte\"})) * on (node) group_left (label_project_node_name) kube_node_labels{label_project_node_name!=\"\"}",
+          "expr": "(kube_node_status_allocatable{resource=\"memory\",unit=\"byte\"} - on (node) (sum by (node) (kube_pod_container_resource_requests{resource=\"memory\",unit=\"byte\"}) or on (node) (0 * kube_node_status_allocatable{resource=\"memory\",unit=\"byte\"}))) * on (node) group_left (label_project_node_name) kube_node_labels{label_project_node_name!=\"\"}",
           "legendFormat": "{{label_project_node_name}}",
           "range": true,
           "refId": "A"

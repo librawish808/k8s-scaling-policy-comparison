@@ -21,6 +21,7 @@ kubelet/cAdvisor ─────────────────────
   - `scenario.js`: 정상 → 급증 → 복귀 부하 실행
   - `run-smoke.ps1`, `run-scenario.ps1`: PowerShell 실행 스크립트
   - `run-job.sh`: AWS worker Node에서 Kubernetes k6 Job 실행 및 결과 회수
+- `monitoring/EXPERIMENT_GUIDE.md`: C1 조건, 고정 Pod·HPA 비교, 반복·캡처·복구 절차
 - `monitoring/grafana/`: 데이터 소스 설정과 기본 대시보드 JSON
 - `monitoring/service-metrics.yaml`: A·B·C 메트릭 Service와 ServiceMonitor
 - `monitoring/values.yaml`: kube-prometheus-stack 설치 설정
@@ -119,6 +120,26 @@ http://15.135.164.99:30300/d/team09-load-monitoring/5f98f59
 ```text
 http://15.135.164.99:30300/d/team09-service-c-db/84a4d46
 ```
+
+Node별 사용량과 새 Pod의 스케줄링 가능 용량을 확인할 때는 `Node 자원 및 스케줄링 용량` 대시보드를 사용합니다. 이 대시보드는 manager와 worker를 구분하고, CPU·메모리의 사용량, allocatable, Pod requests 합계와 남은 스케줄링 가능량을 함께 표시합니다.
+
+Node 범례는 IP 대신 `project-node-name` 라벨을 사용합니다. 현재 실험 클러스터에서는 다음 값을 사용합니다.
+
+```text
+ip-172-31-38-107  manager
+ip-172-31-43-11   worker1
+ip-172-31-43-126  worker2
+```
+
+Node 라벨과 Prometheus 노출 설정은 다음과 같이 구성합니다.
+
+```bash
+sudo k3s kubectl label node ip-172-31-38-107 project-node-name=manager --overwrite
+sudo k3s kubectl label node ip-172-31-43-11 project-node-name=worker1 --overwrite
+sudo k3s kubectl label node ip-172-31-43-126 project-node-name=worker2 --overwrite
+```
+
+`monitoring/values.yaml`의 `kube-state-metrics.metricLabelsAllowlist`는 이 라벨만 Prometheus의 `kube_node_labels` 메트릭으로 노출합니다. Helm으로 모니터링 스택을 재배포할 때도 이 values 파일을 함께 적용해야 별칭이 유지됩니다.
 
 같은 원격 Grafana에 로그인한 팀원은 별도 Import 없이 대시보드를 볼 수 있습니다. 계정 정보는 저장소에 기록하지 않고 팀 내부에서 별도로 공유합니다.
 
@@ -233,15 +254,16 @@ JSON에는 다음 정보가 포함됩니다.
 - Pod별 CPU 사용량
 - Pod별 메모리 사용량
 - 서비스별 실행 중인 Pod 수
+- HPA current/desired Pod 수
+- Pod별 초당 처리 요청 수
+- Pending Pod 수
+- Pod별 CPU throttling 비율
 
 서비스 C는 애플리케이션 Pod와 PostgreSQL Pod를 함께 사용하므로 CPU·메모리·Pod 수 패널에서 두 시계열로 표시됩니다.
 
 애플리케이션 지표는 Prometheus의 `service` 라벨로 A·B·C를 구분하며, Grafana 쿼리는 `by (service)`로 집계합니다. Pod 지표는 `pod` 또는 파생한 `workload` 라벨로 구분합니다.
 
-후속 정책 비교에서는 필요에 따라 다음 패널을 추가합니다.
-
-- HPA current/desired replica 수
-- Pending Pod와 CPU throttling
+아래쪽 정책 비교 패널에서는 HPA가 계산한 현재·목표 Pod 수와 확장 후 Pod별 요청 분산을 확인합니다. Pending Pod와 CPU throttling 비율은 확장 실패가 HPA 자체가 아니라 Node 용량 또는 CPU limit 때문인지 구분하는 데 사용합니다.
 
 Grafana의 서버 처리시간은 애플리케이션 내부 지표이고, k6 응답시간은 네트워크와 서버 대기시간까지 포함합니다. 사용자 관점의 성능 비교에는 k6의 급증 구간 p95를 우선 사용합니다.
 
@@ -250,10 +272,12 @@ Grafana의 서버 처리시간은 애플리케이션 내부 지표이고, k6 응
 ```text
 monitoring/grafana/dashboards/load-test-dashboard.json
 monitoring/grafana/dashboards/service-c-db-dashboard.json
+monitoring/grafana/dashboards/node-resource-dashboard.json
 ```
 
 - `load-test-dashboard.json`: A·B·C의 요청 성능과 Pod CPU·메모리·Pod 수 비교
 - `service-c-db-dashboard.json`: DB 풀 연결·대기, 쿼리 p95, 오류 원인과 PostgreSQL CPU 분석
+- `node-resource-dashboard.json`: Node별 CPU·메모리 사용량, allocatable, requests와 남은 스케줄링 가능량
 
 다른 Grafana에서는 `Dashboards → New → Import`에서 JSON을 가져온 뒤 Prometheus 데이터 소스를 선택합니다.
 

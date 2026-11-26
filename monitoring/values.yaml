@@ -20,6 +20,8 @@ prometheus:
 
 grafana:
   enabled: true
+  nodeSelector:
+    kubernetes.io/hostname: ip-172-31-43-126
   resources:
     requests:
       cpu: 50m
@@ -27,9 +29,16 @@ grafana:
     limits:
       cpu: 500m
       memory: 512Mi
+  service:
+    type: NodePort
+    nodePort: 30300
 
 kubeStateMetrics:
   enabled: true
+
+kube-state-metrics:
+  metricLabelsAllowlist:
+    - nodes=[project-node-name]
 
 nodeExporter:
   enabled: true

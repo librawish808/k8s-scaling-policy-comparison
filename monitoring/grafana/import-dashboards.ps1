@@ -48,6 +48,7 @@ try {
     $dashboardFiles = @(
         Join-Path $PSScriptRoot "dashboards/load-test-dashboard.json"
         Join-Path $PSScriptRoot "dashboards/service-c-db-dashboard.json"
+        Join-Path $PSScriptRoot "dashboards/node-resource-dashboard.json"
     )
 
     foreach ($dashboardFile in $dashboardFiles) {

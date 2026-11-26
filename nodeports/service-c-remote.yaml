@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: service-c-remote
+  namespace: k8s-project
+spec:
+  type: NodePort
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 31192
+      protocol: TCP
+  selector:
+    app.kubernetes.io/instance: service-c
+    app.kubernetes.io/name: service-c

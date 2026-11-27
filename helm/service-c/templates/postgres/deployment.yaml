@@ -43,8 +43,7 @@ spec:
               mountPath: /docker-entrypoint-initdb.d
       volumes:
         - name: db-data
-          persistentVolumeClaim:
-            claimName: service-c-postgres-data
+          emptyDir: {}
         - name: db-init
           configMap:
             name: service-c-postgres-init

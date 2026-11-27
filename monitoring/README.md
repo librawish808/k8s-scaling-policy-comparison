@@ -129,6 +129,8 @@ Node 범례는 IP 대신 `project-node-name` 라벨을 사용합니다. 현재 �
 ip-172-31-38-107  manager
 ip-172-31-43-11   worker1
 ip-172-31-43-126  worker2
+ip-172-31-2-57    worker3
+ip-172-31-4-204   worker4
 ```
 
 Node 라벨과 Prometheus 노출 설정은 다음과 같이 구성합니다.
@@ -137,6 +139,8 @@ Node 라벨과 Prometheus 노출 설정은 다음과 같이 구성합니다.
 sudo k3s kubectl label node ip-172-31-38-107 project-node-name=manager --overwrite
 sudo k3s kubectl label node ip-172-31-43-11 project-node-name=worker1 --overwrite
 sudo k3s kubectl label node ip-172-31-43-126 project-node-name=worker2 --overwrite
+sudo k3s kubectl label node ip-172-31-2-57 project-node-name=worker3 --overwrite
+sudo k3s kubectl label node ip-172-31-4-204 project-node-name=worker4 --overwrite
 ```
 
 `monitoring/values.yaml`의 `kube-state-metrics.metricLabelsAllowlist`는 이 라벨만 Prometheus의 `kube_node_labels` 메트릭으로 노출합니다. Helm으로 모니터링 스택을 재배포할 때도 이 values 파일을 함께 적용해야 별칭이 유지됩니다.
@@ -196,7 +200,7 @@ CPU 서비스의 예비 실험 예시는 다음과 같습니다.
 
 ### AWS worker Kubernetes Job
 
-최종 AWS 실험에서는 manager의 메모리와 부하 생성기의 영향을 분리하기 위해 manager Docker를 사용하지 않습니다. SSM으로 manager에 접속한 뒤 저장소 루트에서 `run-job.sh`를 실행하면, 스크립트가 대상 서비스와 다른 worker를 우선 선택하고 다음 작업을 자동으로 수행합니다.
+최종 AWS 실험에서는 manager의 메모리와 부하 생성기의 영향을 분리하기 위해 manager Docker를 사용하지 않습니다. SSM으로 manager에 접속한 뒤 저장소 루트에서 `run-job.sh`를 실행합니다. 스크립트는 대상 서비스와 다른 worker를 자동 선택할 수 있지만, 최종 비교에서는 부하 생성 환경을 통일하기 위해 `--job-node ip-172-31-2-57`로 worker3에 고정합니다.
 
 - `scenario.js` ConfigMap 갱신
 - 자원 `requests/limits`가 지정된 k6 Job 생성
@@ -219,7 +223,8 @@ chmod +x monitoring/k6/run-job.sh
   --recovery-seconds 60 \
   --p95-limit-ms 100 \
   --pre-vus 10 \
-  --max-vus 40
+  --max-vus 40 \
+  --job-node ip-172-31-2-57
 ```
 
 보정 실행의 100ms는 최종 SLO 변경이 아니라 정상 부하의 여유를 확인하기 위한 목표입니다. Service A의 최종 p95 기준은 200ms입니다. k6가 threshold를 넘으면 스크립트도 0이 아닌 종료 코드를 반환하지만 JSON·로그·메타데이터는 먼저 저장합니다.

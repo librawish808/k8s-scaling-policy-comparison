@@ -47,8 +47,10 @@ sudo k3s kubectl top nodes
 | Kubernetes Node | 별칭 | 용도 |
 |---|---|---|
 | `ip-172-31-38-107` | manager | control-plane 및 실험 명령 실행 |
-| `ip-172-31-43-11` | worker1 | 서비스 또는 k6 Job 실행 |
-| `ip-172-31-43-126` | worker2 | 서비스 또는 k6 Job 실행 |
+| `ip-172-31-43-11` | worker1 | Service A·C 실행 |
+| `ip-172-31-43-126` | worker2 | Service B·PostgreSQL·Grafana 실행 |
+| `ip-172-31-2-57` | worker3 | k6 Kubernetes Job 전용 실행 |
+| `ip-172-31-4-204` | worker4 | Prometheus·Prometheus Operator 실행 |
 
 ## 3. 공통 C1 부하 조건
 
@@ -101,7 +103,7 @@ sudo k3s kubectl get pods -n k8s-project -o wide
 
 ## 5. k6 실행 명령
 
-프로젝트 루트에서 실행합니다. 실행 권한이 없다면 `bash monitoring/k6/run-job.sh` 형식을 그대로 사용합니다.
+프로젝트 루트에서 실행합니다. 실행 권한이 없다면 `bash monitoring/k6/run-job.sh` 형식을 그대로 사용합니다. 최종 비교에서는 부하 생성 환경을 통일하기 위해 모든 k6 Job을 worker3(`ip-172-31-2-57`)에 고정합니다.
 
 ### Service A
 
@@ -117,7 +119,8 @@ bash monitoring/k6/run-job.sh \
   --recovery-seconds 60 \
   --p95-limit-ms 200 \
   --pre-vus 10 \
-  --max-vus 40
+  --max-vus 40 \
+  --job-node ip-172-31-2-57
 ```
 
 ### Service B
@@ -134,7 +137,8 @@ bash monitoring/k6/run-job.sh \
   --recovery-seconds 60 \
   --p95-limit-ms 2000 \
   --pre-vus 30 \
-  --max-vus 60
+  --max-vus 60 \
+  --job-node ip-172-31-2-57
 ```
 
 ### Service C
@@ -151,7 +155,8 @@ bash monitoring/k6/run-job.sh \
   --recovery-seconds 60 \
   --p95-limit-ms 200 \
   --pre-vus 30 \
-  --max-vus 100
+  --max-vus 100 \
+  --job-node ip-172-31-2-57
 ```
 
 각 명령을 같은 정책에서 3회 실행합니다. 파일명의 run ID와 터미널에 출력된 시작·종료 시각을 실험 기록에 남깁니다.

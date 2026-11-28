@@ -42,7 +42,7 @@ $dockerBaseUrl = $BaseUrl.Replace("localhost", "host.docker.internal").Replace("
 docker run --rm `
     -v "${loadTestDir}:/scripts" `
     -w /scripts `
-    grafana/k6 run `
+    grafana/k6:2.4.0 run `
     -e "BASE_URL=$dockerBaseUrl" `
     -e "ENDPOINT=$Endpoint" `
     -e "METHOD=$Method" `

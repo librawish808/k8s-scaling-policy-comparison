@@ -92,7 +92,7 @@ foreach ($item in $environment) {
     }
 }
 
-$dockerArguments = @("run", "--rm", "-v", "${loadTestDir}:/scripts", "-w", "/scripts", "grafana/k6", "run")
+$dockerArguments = @("run", "--rm", "-v", "${loadTestDir}:/scripts", "-w", "/scripts", "grafana/k6:2.4.0", "run")
 foreach ($item in $dockerEnvironment) {
     $dockerArguments += @("-e", $item)
 }

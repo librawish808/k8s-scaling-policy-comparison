@@ -3,7 +3,7 @@
 CPU·메모리·DB 중심 서비스를 Kubernetes에 배포한 뒤, k6로 정상 → 급증 → 복귀 부하를 생성하고 Prometheus·Grafana로 성능 변화를 관측하는 환경입니다.
 
 ```text
-worker의 k6 Job ──ClusterIP──▶ Kubernetes 서비스 A·B·C
+worker4의 k6 Job ──ClusterIP──▶ Kubernetes 서비스 A·B·C
                                            │ /metrics
                                            ▼
                                   ServiceMonitor
@@ -46,7 +46,7 @@ Invoke-WebRequest "http://15.135.164.99:<NODEPORT>/metrics"
 
 | 서비스 | 주소 | 작업 API | k6 서비스명 |
 |---|---|---|---|
-| A (CPU) | `http://15.135.164.99:30254` | `/work?iterations=50000` (AWS 보정 후보) | `service-a-cpu` |
+| A (CPU) | `http://15.135.164.99:30254` | `/work?iterations=25000` (AWS 보정 후보) | `service-a-cpu` |
 | B (Memory) | `http://15.135.164.99:30327` | `/work?size_mb=20` | `service-b-memory` |
 | C (DB) | `http://15.135.164.99:31192` | `/work?rows=100000` | `service-c-db` |
 
@@ -61,6 +61,7 @@ Invoke-WebRequest "http://15.135.164.99:<NODEPORT>/metrics"
   - 데이터 보관 기간: 3일
   - kube-state-metrics, kubelet, Node Exporter 활성화
   - Prometheus·Grafana requests/limits 설정
+  - Prometheus·Grafana·kube-state-metrics·operator를 측정 도구 Node에 배치
 - `monitoring/service-metrics.yaml`
   - A·B·C의 `/metrics`를 노출하는 전용 Service 생성
   - `ServiceMonitor`로 각 Pod의 애플리케이션 지표 수집
@@ -129,6 +130,8 @@ Node 범례는 IP 대신 `project-node-name` 라벨을 사용합니다. 현재 �
 ip-172-31-38-107  manager
 ip-172-31-43-11   worker1
 ip-172-31-43-126  worker2
+ip-172-31-2-57    worker3
+ip-172-31-4-204   worker4
 ```
 
 Node 라벨과 Prometheus 노출 설정은 다음과 같이 구성합니다.
@@ -137,6 +140,9 @@ Node 라벨과 Prometheus 노출 설정은 다음과 같이 구성합니다.
 sudo k3s kubectl label node ip-172-31-38-107 project-node-name=manager --overwrite
 sudo k3s kubectl label node ip-172-31-43-11 project-node-name=worker1 --overwrite
 sudo k3s kubectl label node ip-172-31-43-126 project-node-name=worker2 --overwrite
+sudo k3s kubectl label node ip-172-31-2-57 project-node-name=worker3 --overwrite
+sudo k3s kubectl label node ip-172-31-4-204 project-node-name=worker4 --overwrite
+sudo k3s kubectl label node ip-172-31-4-204 node-role.kubernetes.io/monitoring=true --overwrite
 ```
 
 `monitoring/values.yaml`의 `kube-state-metrics.metricLabelsAllowlist`는 이 라벨만 Prometheus의 `kube_node_labels` 메트릭으로 노출합니다. Helm으로 모니터링 스택을 재배포할 때도 이 values 파일을 함께 적용해야 별칭이 유지됩니다.
@@ -196,7 +202,7 @@ CPU 서비스의 예비 실험 예시는 다음과 같습니다.
 
 ### AWS worker Kubernetes Job
 
-최종 AWS 실험에서는 manager의 메모리와 부하 생성기의 영향을 분리하기 위해 manager Docker를 사용하지 않습니다. SSM으로 manager에 접속한 뒤 저장소 루트에서 `run-job.sh`를 실행하면, 스크립트가 대상 서비스와 다른 worker를 우선 선택하고 다음 작업을 자동으로 수행합니다.
+최종 AWS 실험에서는 manager의 메모리와 부하 생성기의 영향을 분리하기 위해 manager Docker를 사용하지 않습니다. SSM으로 manager에 접속한 뒤 저장소 루트에서 `run-job.sh`를 실행합니다. 스크립트는 `node-role.kubernetes.io/monitoring=true` 역할 라벨을 사용해 k6 Job을 worker4에 배치합니다.
 
 - `scenario.js` ConfigMap 갱신
 - 자원 `requests/limits`가 지정된 k6 Job 생성
@@ -210,19 +216,19 @@ chmod +x monitoring/k6/run-job.sh
 
 ./monitoring/k6/run-job.sh \
   --service a \
-  --endpoint '/work?iterations=50000' \
+  --endpoint '/work?iterations=25000' \
   --normal-rate 1 \
-  --spike-rate 1 \
+  --spike-rate 17 \
   --recovery-rate 1 \
   --normal-seconds 60 \
   --spike-seconds 120 \
   --recovery-seconds 60 \
-  --p95-limit-ms 100 \
+  --p95-limit-ms 200 \
   --pre-vus 10 \
   --max-vus 40
 ```
 
-보정 실행의 100ms는 최종 SLO 변경이 아니라 정상 부하의 여유를 확인하기 위한 목표입니다. Service A의 최종 p95 기준은 200ms입니다. k6가 threshold를 넘으면 스크립트도 0이 아닌 종료 코드를 반환하지만 JSON·로그·메타데이터는 먼저 저장합니다.
+Service A는 급증 17 RPS와 20 RPS를 각각 3회 측정하고, p95 200ms 이하·오류율 0%·dropped iteration 0을 만족하는 가장 높은 부하를 최종 C1으로 확정합니다. k6가 threshold를 넘으면 스크립트도 0이 아닌 종료 코드를 반환하지만 JSON·로그·메타데이터는 먼저 저장합니다.
 
 ## 6. 결과 파일
 

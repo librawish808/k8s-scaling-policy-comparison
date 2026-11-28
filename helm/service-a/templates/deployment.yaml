@@ -13,6 +13,16 @@ spec:
       labels:
         app: service-a
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: project-node-name
+                    operator: In
+                    values:
+                      - worker1
+                      - worker2
       containers:
         - name: service-a
           image: ghcr.io/ccchosyyy/service-a-cpu:0.2.0

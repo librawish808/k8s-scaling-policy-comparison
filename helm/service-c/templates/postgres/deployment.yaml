@@ -14,9 +14,11 @@ spec:
       labels:
         app: service-c-postgres
     spec:
+      nodeSelector:
+          node-role.kubernetes.io/db: "true"
       containers:
         - name: postgres
-          image: postgres:16
+          image: postgres:17.11
           ports:
             - containerPort: 5432
           env:

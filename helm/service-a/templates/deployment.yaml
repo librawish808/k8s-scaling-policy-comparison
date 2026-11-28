@@ -13,6 +13,7 @@ spec:
       labels:
         app: service-a
     spec:
+      terminationGracePeriodSeconds: 30
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -27,6 +28,10 @@ spec:
         - name: service-a
           image: ghcr.io/ccchosyyy/service-a-cpu:0.2.0
           imagePullPolicy: IfNotPresent
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5"]
           ports:
             - containerPort: 8000
           startupProbe:

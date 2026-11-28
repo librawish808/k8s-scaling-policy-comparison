@@ -31,10 +31,10 @@ spec:
                   key: DB_PASSWORD
           resources:
             requests:
-              cpu: 100m
+              cpu: 500m
               memory: 256Mi
             limits:
-              cpu: "1"
+              cpu: 500m
               memory: 1Gi
           volumeMounts:
             - name: db-data

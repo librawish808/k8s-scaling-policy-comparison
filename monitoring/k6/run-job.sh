@@ -59,7 +59,7 @@ AWS 클러스터 내부 worker Node에서 k6 Kubernetes Job을 실행합니다.
     --endpoint '/work?iterations=25000' \
     --normal-rate 1 --spike-rate 17 --recovery-rate 1 \
     --normal-seconds 60 --spike-seconds 120 --recovery-seconds 60 \
-    --p95-limit-ms 200 --pre-vus 10 --max-vus 40
+    --p95-limit-ms 200 --pre-vus 20 --max-vus 40
 EOF
 }
 
@@ -205,6 +205,7 @@ done
 ((MAX_VUS >= PRE_ALLOCATED_VUS)) || fail "--max-vus는 --pre-vus 이상이어야 합니다."
 [[ "$ENDPOINT" != *$'\n'* && "$ENDPOINT" != *'"'* ]] || fail "endpoint에 줄바꿈이나 큰따옴표를 사용할 수 없습니다."
 command -v sudo >/dev/null 2>&1 || fail "sudo 명령을 찾지 못했습니다."
+command -v jq >/dev/null 2>&1 || fail "jq 명령을 찾지 못했습니다."
 [[ -f "$SCRIPT_DIR/scenario.js" ]] || fail "scenario.js를 찾지 못했습니다: $SCRIPT_DIR/scenario.js"
 
 KUBECTL=(sudo k3s kubectl)
@@ -235,6 +236,7 @@ JOB_NAME="k6-${SERVICE_KEY}-${RUN_ID}"
 RESULT_FILE="${SERVICE_NAME}-n${NORMAL_RATE}-s${SPIKE_RATE}-r${RECOVERY_RATE}-${RUN_ID}.json"
 LOG_FILE="${RESULT_FILE%.json}.log"
 META_FILE="${RESULT_FILE%.json}.meta.txt"
+SUMMARY_FILE="${RESULT_FILE%.json}.summary.txt"
 TOTAL_SECONDS=$((NORMAL_SECONDS + SPIKE_SECONDS + RECOVERY_SECONDS))
 WAIT_TIMEOUT=$((TOTAL_SECONDS + 300))
 
@@ -400,6 +402,44 @@ K6_EXIT=$("${KUBECTL[@]}" exec \
   "$POD_NAME" \
   -- cat /results/k6-exit-code)
 
+SPIKE_P95_MS=$(jq -r \
+  '.metrics["http_req_duration{phase:spike}"].values["p(95)"] // "null"' \
+  "$RESULT_DIR/$RESULT_FILE")
+SPIKE_ERROR_RATE=$(jq -r \
+  '.metrics["http_req_failed{phase:spike}"].values.rate // "null"' \
+  "$RESULT_DIR/$RESULT_FILE")
+DROPPED_ITERATIONS=$(jq -r \
+  '.metrics.dropped_iterations.values.count // 0' \
+  "$RESULT_DIR/$RESULT_FILE")
+VUS_MAX_ACTUAL=$(jq -r \
+  '.metrics.vus_max.values.max // .metrics.vus_max.values.value // "null"' \
+  "$RESULT_DIR/$RESULT_FILE")
+STRICT_STATUS=$(jq -r \
+  --argjson p95_limit_ms "$P95_LIMIT_MS" \
+  '
+    (.metrics["http_req_duration{phase:spike}"].values["p(95)"] // null) as $p95 |
+    (.metrics["http_req_failed{phase:spike}"].values.rate // null) as $error_rate |
+    (.metrics.dropped_iterations.values.count // 0) as $dropped |
+    if ($p95 != null and $p95 < $p95_limit_ms and $error_rate == 0 and $dropped == 0)
+    then "PASS"
+    else "FAIL"
+    end
+  ' \
+  "$RESULT_DIR/$RESULT_FILE")
+
+{
+  printf 'run_id=%s\n' "$RUN_ID"
+  printf 'service=%s\n' "$SERVICE_NAME"
+  printf 'endpoint=%s\n' "$ENDPOINT"
+  printf 'spike_p95_ms=%s\n' "$SPIKE_P95_MS"
+  printf 'spike_error_rate=%s\n' "$SPIKE_ERROR_RATE"
+  printf 'dropped_iterations=%s\n' "$DROPPED_ITERATIONS"
+  printf 'vus_max=%s\n' "$VUS_MAX_ACTUAL"
+  printf 'p95_limit_ms=%s\n' "$P95_LIMIT_MS"
+  printf 'strict_status=%s\n' "$STRICT_STATUS"
+  printf 'k6_exit_code=%s\n' "$K6_EXIT"
+} > "$RESULT_DIR/$SUMMARY_FILE"
+
 {
   printf 'run_id=%s\n' "$RUN_ID"
   printf 'job=%s\n' "$JOB_NAME"
@@ -423,6 +463,12 @@ K6_EXIT=$("${KUBECTL[@]}" exec \
   printf 'k6_cpu_limit=%s\n' "$CPU_LIMIT"
   printf 'k6_memory_request=%s\n' "$MEMORY_REQUEST"
   printf 'k6_memory_limit=%s\n' "$MEMORY_LIMIT"
+  printf 'summary_file=%s\n' "$SUMMARY_FILE"
+  printf 'spike_p95_ms=%s\n' "$SPIKE_P95_MS"
+  printf 'spike_error_rate=%s\n' "$SPIKE_ERROR_RATE"
+  printf 'dropped_iterations=%s\n' "$DROPPED_ITERATIONS"
+  printf 'vus_max_actual=%s\n' "$VUS_MAX_ACTUAL"
+  printf 'strict_status=%s\n' "$STRICT_STATUS"
   printf 'k6_exit_code=%s\n' "$K6_EXIT"
 } > "$RESULT_DIR/$META_FILE"
 
@@ -438,6 +484,13 @@ echo "=== 결과 저장 완료 ==="
 echo "JSON: $RESULT_DIR/$RESULT_FILE"
 echo "로그: $RESULT_DIR/$LOG_FILE"
 echo "메타: $RESULT_DIR/$META_FILE"
+echo "요약: $RESULT_DIR/$SUMMARY_FILE"
+echo "=== 핵심 결과 ==="
+echo "급증 p95:         ${SPIKE_P95_MS} ms (기준 < ${P95_LIMIT_MS} ms)"
+echo "급증 오류율:      $SPIKE_ERROR_RATE"
+echo "dropped:          $DROPPED_ITERATIONS"
+echo "최대 VU:          $VUS_MAX_ACTUAL"
+echo "엄격 판정:        $STRICT_STATUS (p95·오류 0·dropped 0)"
 echo "k6 exit code: $K6_EXIT"
 
 if ((KEEP_JOB == 0)); then

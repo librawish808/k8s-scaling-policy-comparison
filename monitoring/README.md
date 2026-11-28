@@ -172,7 +172,7 @@ CPU 중심 서비스 A의 예시는 다음과 같습니다.
 ```powershell
 .\monitoring\k6\run-smoke.ps1 `
   -BaseUrl "http://<TAILSCALE_IP>:<NODEPORT>" `
-  -Endpoint "/work?iterations=100000" `
+  -Endpoint "/work?iterations=25000" `
   -Method "GET" `
   -ServiceName "service-a-cpu"
 ```
@@ -186,14 +186,14 @@ CPU 서비스의 예비 실험 예시는 다음과 같습니다.
 ```powershell
 .\monitoring\k6\run-scenario.ps1 `
   -BaseUrl "http://<TAILSCALE_IP>:<NODEPORT>" `
-  -Endpoint "/work?iterations=100000" `
+  -Endpoint "/work?iterations=25000" `
   -Method "GET" `
   -ServiceName "service-a-cpu" `
-  -NormalRate 5 `
-  -SpikeRate 21 `
-  -RecoveryRate 5 `
+  -NormalRate 1 `
+  -SpikeRate 17 `
+  -RecoveryRate 1 `
   -NormalSeconds 60 `
-  -SpikeSeconds 60 `
+  -SpikeSeconds 120 `
   -RecoverySeconds 60 `
   -P95LimitMs 200
 ```
@@ -206,7 +206,7 @@ CPU 서비스의 예비 실험 예시는 다음과 같습니다.
 
 - `scenario.js` ConfigMap 갱신
 - 자원 `requests/limits`가 지정된 k6 Job 생성
-- 결과 JSON·실행 로그·Node와 조건 메타데이터 회수
+- 결과 JSON·실행 로그·Node와 조건 메타데이터 및 핵심 지표 요약 회수
 - 결과 회수 후 Job 정리
 
 Service A의 AWS 작업량 보정 예시는 다음과 같습니다.
@@ -224,18 +224,21 @@ chmod +x monitoring/k6/run-job.sh
   --spike-seconds 120 \
   --recovery-seconds 60 \
   --p95-limit-ms 200 \
-  --pre-vus 10 \
+  --pre-vus 20 \
   --max-vus 40
 ```
 
-Service A는 급증 17 RPS와 20 RPS를 각각 3회 측정하고, p95 200ms 이하·오류율 0%·dropped iteration 0을 만족하는 가장 높은 부하를 최종 C1으로 확정합니다. k6가 threshold를 넘으면 스크립트도 0이 아닌 종료 코드를 반환하지만 JSON·로그·메타데이터는 먼저 저장합니다.
+Service A는 급증 17 RPS와 20 RPS를 각각 3회 측정하고, p95 200ms 이하·오류율 0%·dropped iteration 0을 만족하는 가장 높은 부하를 최종 C1으로 확정합니다. `dropped_iterations`는 1건이라도 발생하면 k6 threshold 실패로 처리합니다. k6가 threshold를 넘으면 스크립트도 0이 아닌 종료 코드를 반환하지만 결과 파일은 먼저 저장합니다.
 
 ## 6. 결과 파일
 
-결과는 `monitoring/k6/results/`에 JSON으로 저장되며 Git에는 포함되지 않습니다.
+결과는 `monitoring/k6/results/`에 네 파일로 저장되며 Git에는 포함되지 않습니다.
 
 ```text
-<서비스명>-n<정상RPS>-s<급증RPS>-r<복귀RPS>-<실행시각>.json
+<run-id>.json         k6 측정 원본과 test_config
+<run-id>.log          k6 실행 로그
+<run-id>.meta.txt     부하 조건, 배치 Node, VU와 판정값
+<run-id>.summary.txt  급증 p95·오류율·dropped·최대 VU·엄격 판정
 ```
 
 JSON에는 다음 정보가 포함됩니다.
@@ -248,6 +251,7 @@ JSON에는 다음 정보가 포함됩니다.
 - checks, VU, dropped iteration
 
 반복 실험에서는 p95뿐 아니라 오류율, dropped iteration, 최대 VU와 복귀 구간 성능을 함께 확인합니다.
+실행 종료 시 같은 핵심 값과 `PASS`/`FAIL` 엄격 판정을 터미널에도 출력하므로 별도의 `jq` 명령 없이 즉시 판정할 수 있습니다. 엄격 판정은 급증 p95가 기준 미만이고, 급증 오류율과 dropped iteration이 모두 0일 때만 `PASS`입니다.
 
 ## 7. Grafana 대시보드
 

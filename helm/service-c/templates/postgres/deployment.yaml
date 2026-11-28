@@ -14,9 +14,11 @@ spec:
       labels:
         app: service-c-postgres
     spec:
+      nodeSelector:
+          node-role.kubernetes.io/db: "true"
       containers:
         - name: postgres
-          image: postgres:16
+          image: postgres:17.11
           ports:
             - containerPort: 5432
           env:
@@ -31,10 +33,10 @@ spec:
                   key: DB_PASSWORD
           resources:
             requests:
-              cpu: 100m
+              cpu: 500m
               memory: 256Mi
             limits:
-              cpu: "1"
+              cpu: 500m
               memory: 1Gi
           volumeMounts:
             - name: db-data
@@ -43,8 +45,7 @@ spec:
               mountPath: /docker-entrypoint-initdb.d
       volumes:
         - name: db-data
-          persistentVolumeClaim:
-            claimName: service-c-postgres-data
+          emptyDir: {}
         - name: db-init
           configMap:
             name: service-c-postgres-init

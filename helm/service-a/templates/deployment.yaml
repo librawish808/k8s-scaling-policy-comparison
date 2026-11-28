@@ -13,15 +13,31 @@ spec:
       labels:
         app: service-a
     spec:
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: project-node-name
+                    operator: In
+                    values:
+                      - worker1
+                      - worker2
       containers:
         - name: service-a
           image: ghcr.io/ccchosyyy/service-a-cpu:0.2.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
+          startupProbe:
+            {{- toYaml .Values.startupProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.readinessProbe | nindent 12 }}
+          livenessProbe:
+            {{- toYaml .Values.livenessProbe | nindent 12 }}
           resources:
             requests:
-              cpu: 100m
+              cpu: 500m
               memory: 128Mi
             limits:
               cpu: 500m

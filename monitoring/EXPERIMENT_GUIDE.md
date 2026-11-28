@@ -58,7 +58,7 @@ sudo k3s kubectl top nodes
 
 | 서비스 | API 입력값 | 정상 → 급증 → 복귀 | 구간 | p95 기준 | VU |
 |---|---|---|---|---|---|
-| A (CPU) | `/work?iterations=25000` | `1 → 17 → 1 RPS` (C1 후보) | `60 → 120 → 60초` | `200ms` | pre `10`, max `40` |
+| A (CPU) | `/work?iterations=25000` | `1 → 17 → 1 RPS` (C1 후보) | `60 → 120 → 60초` | `200ms` | pre `20`, max `40` |
 | B (Memory) | `/work?size_mb=20` | `5 → 10 → 5 RPS` | `60 → 120 → 60초` | `2000ms` | pre `30`, max `60` |
 | C (DB) | `/work?rows=100000` | `5 → 17 → 5 RPS` | `60 → 120 → 60초` | `200ms` | pre `30`, max `100` |
 
@@ -120,7 +120,7 @@ bash monitoring/k6/run-job.sh \
   --spike-seconds 120 \
   --recovery-seconds 60 \
   --p95-limit-ms 200 \
-  --pre-vus 10 \
+  --pre-vus 20 \
   --max-vus 40
 ```
 
@@ -225,15 +225,18 @@ sudo k3s kubectl top pods -n k8s-project
 
 ## 10. 결과 파일과 반복 기록
 
-`run-job.sh`는 manager 저장소의 `monitoring/k6/results/`에 세 파일을 저장합니다.
+`run-job.sh`는 manager 저장소의 `monitoring/k6/results/`에 네 파일을 저장합니다.
 
 ```text
 <run-id>.json      k6 측정 원본과 test_config
 <run-id>.log       k6 실행 로그
-<run-id>.meta.txt  부하 조건, 배치 Node, VU, 종료 코드
+<run-id>.meta.txt  부하 조건, 배치 Node, VU, 종료 코드와 판정값
+<run-id>.summary.txt  급증 p95·오류율·dropped·최대 VU·엄격 판정
 ```
 
-`.meta.txt`만으로는 측정된 p95를 비교할 수 없으므로 팀원에게 재현 자료를 공유할 때는 대응하는 `.json`도 함께 전달합니다.
+실행 종료 시 핵심 값과 `PASS`/`FAIL` 엄격 판정이 터미널에 출력됩니다. 엄격 판정은 급증 p95가 기준 미만이고 급증 오류율과 dropped iteration이 모두 0일 때만 `PASS`입니다. `dropped_iterations`는 k6 threshold에도 `count<1`로 설정되어 1건이라도 발생하면 종료 코드가 실패로 바뀝니다.
+
+`.summary.txt`는 빠른 비교용이며 재현 자료를 공유할 때는 원본인 대응 `.json`과 실행 조건이 담긴 `.meta.txt`도 함께 전달합니다.
 
 각 반복에서는 다음 표를 채웁니다.
 

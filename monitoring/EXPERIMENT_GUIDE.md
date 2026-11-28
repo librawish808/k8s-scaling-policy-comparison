@@ -5,7 +5,7 @@
 ## 1. 실험 원칙
 
 - 각 정책은 동일한 이미지, `requests/limits`, API 입력값, 부하와 실행 시간으로 비교합니다.
-- k6 Job은 대상 서비스와 다른 worker에 배치하고 manager에서는 부하를 생성하지 않습니다.
+- k6 Job은 `node-role.kubernetes.io/monitoring=true` 역할 라벨이 있는 측정 도구 Node에 배치합니다.
 - 서비스별 실험은 동시에 실행하지 않습니다.
 - 각 조건을 3회 실행하며, 실행 사이에는 Pod 수와 CPU가 정상 상태로 돌아올 때까지 기다립니다.
 - 사용자 관점의 판정값은 k6 급증 구간의 p95·오류율·dropped iteration입니다.
@@ -47,10 +47,10 @@ sudo k3s kubectl top nodes
 | Kubernetes Node | 별칭 | 용도 |
 |---|---|---|
 | `ip-172-31-38-107` | manager | control-plane 및 실험 명령 실행 |
-| `ip-172-31-43-11` | worker1 | Service A·C 실행 |
-| `ip-172-31-43-126` | worker2 | Service B·PostgreSQL·Grafana 실행 |
-| `ip-172-31-2-57` | worker3 | k6 Kubernetes Job 전용 실행 |
-| `ip-172-31-4-204` | worker4 | Prometheus·Prometheus Operator 실행 |
+| `ip-172-31-43-11` | worker1 | Service A·B·C 애플리케이션 실행 |
+| `ip-172-31-43-126` | worker2 | Service A·B·C 애플리케이션 실행 |
+| `ip-172-31-2-57` | worker3 | Service C PostgreSQL 실행 |
+| `ip-172-31-4-204` | worker4 | Prometheus·Grafana·kube-state-metrics·operator·k6 실행 |
 
 ## 3. 공통 C1 부하 조건
 
@@ -58,9 +58,11 @@ sudo k3s kubectl top nodes
 
 | 서비스 | API 입력값 | 정상 → 급증 → 복귀 | 구간 | p95 기준 | VU |
 |---|---|---|---|---|---|
-| A (CPU) | `/work?iterations=50000` | `1 → 3 → 1 RPS` | `60 → 120 → 60초` | `200ms` | pre `10`, max `40` |
+| A (CPU) | `/work?iterations=25000` | `1 → 17 → 1 RPS` (C1 후보) | `60 → 120 → 60초` | `200ms` | pre `10`, max `40` |
 | B (Memory) | `/work?size_mb=20` | `5 → 10 → 5 RPS` | `60 → 120 → 60초` | `2000ms` | pre `30`, max `60` |
 | C (DB) | `/work?rows=100000` | `5 → 17 → 5 RPS` | `60 → 120 → 60초` | `200ms` | pre `30`, max `100` |
+
+Service A는 급증 `17 RPS`와 `20 RPS`를 각각 3회 측정한 뒤, p95 200ms 이하·오류율 0%·dropped iteration 0을 모두 만족하는 가장 높은 부하를 최종 C1으로 확정합니다.
 
 `P95_LIMIT_MS`는 부하 강도를 바꾸지 않으며 k6의 통과·실패 종료 코드만 결정합니다. 종료 코드 99가 발생해도 스크립트가 먼저 저장한 JSON·로그·메타 파일은 분석 대상으로 보존합니다.
 
@@ -103,24 +105,23 @@ sudo k3s kubectl get pods -n k8s-project -o wide
 
 ## 5. k6 실행 명령
 
-프로젝트 루트에서 실행합니다. 실행 권한이 없다면 `bash monitoring/k6/run-job.sh` 형식을 그대로 사용합니다. 최종 비교에서는 부하 생성 환경을 통일하기 위해 모든 k6 Job을 worker3(`ip-172-31-2-57`)에 고정합니다.
+프로젝트 루트에서 실행합니다. 실행 권한이 없다면 `bash monitoring/k6/run-job.sh` 형식을 그대로 사용합니다. 모든 k6 Job은 측정 도구 역할 라벨을 통해 worker4에 배치됩니다.
 
 ### Service A
 
 ```bash
 bash monitoring/k6/run-job.sh \
   --service a \
-  --endpoint '/work?iterations=50000' \
+  --endpoint '/work?iterations=25000' \
   --normal-rate 1 \
-  --spike-rate 3 \
+  --spike-rate 17 \
   --recovery-rate 1 \
   --normal-seconds 60 \
   --spike-seconds 120 \
   --recovery-seconds 60 \
   --p95-limit-ms 200 \
   --pre-vus 10 \
-  --max-vus 40 \
-  --job-node ip-172-31-2-57
+  --max-vus 40
 ```
 
 ### Service B
@@ -137,8 +138,7 @@ bash monitoring/k6/run-job.sh \
   --recovery-seconds 60 \
   --p95-limit-ms 2000 \
   --pre-vus 30 \
-  --max-vus 60 \
-  --job-node ip-172-31-2-57
+  --max-vus 60
 ```
 
 ### Service C
@@ -155,8 +155,7 @@ bash monitoring/k6/run-job.sh \
   --recovery-seconds 60 \
   --p95-limit-ms 200 \
   --pre-vus 30 \
-  --max-vus 100 \
-  --job-node ip-172-31-2-57
+  --max-vus 100
 ```
 
 각 명령을 같은 정책에서 3회 실행합니다. 파일명의 run ID와 터미널에 출력된 시작·종료 시각을 실험 기록에 남깁니다.

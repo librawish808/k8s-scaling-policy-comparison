@@ -10,6 +10,13 @@ prometheus:
   prometheusSpec:
     retention: 3d
     scrapeInterval: 15s
+    nodeSelector:
+      node-role.kubernetes.io/monitoring: "true"
+    tolerations:
+      - key: node-role.kubernetes.io/monitoring
+        operator: Equal
+        value: "true"
+        effect: NoSchedule
     resources:
       requests:
         cpu: 100m
@@ -21,7 +28,12 @@ prometheus:
 grafana:
   enabled: true
   nodeSelector:
-    kubernetes.io/hostname: ip-172-31-43-126
+    node-role.kubernetes.io/monitoring: "true"
+  tolerations:
+    - key: node-role.kubernetes.io/monitoring
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
   resources:
     requests:
       cpu: 50m
@@ -37,8 +49,24 @@ kubeStateMetrics:
   enabled: true
 
 kube-state-metrics:
+  nodeSelector:
+    node-role.kubernetes.io/monitoring: "true"
+  tolerations:
+    - key: node-role.kubernetes.io/monitoring
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
   metricLabelsAllowlist:
     - nodes=[project-node-name]
+
+prometheusOperator:
+  nodeSelector:
+    node-role.kubernetes.io/monitoring: "true"
+  tolerations:
+    - key: node-role.kubernetes.io/monitoring
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
 
 nodeExporter:
   enabled: true

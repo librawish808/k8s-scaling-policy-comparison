@@ -19,7 +19,7 @@ CPU_REQUEST="250m"
 CPU_LIMIT="1"
 MEMORY_REQUEST="128Mi"
 MEMORY_LIMIT="512Mi"
-JOB_NODE=""
+MONITORING_NODE_LABEL="node-role.kubernetes.io/monitoring=true"
 KEEP_JOB=0
 SERVICE_KEY=""
 ENDPOINT=""
@@ -36,7 +36,7 @@ AWS 클러스터 내부 worker Node에서 k6 Kubernetes Job을 실행합니다.
   --service <a|b|c>          대상 서비스
 
 부하 옵션:
-  --endpoint <path>          기본값: A /work?iterations=50000,
+  --endpoint <path>          기본값: A /work?iterations=25000,
                             B /work?size_mb=20, C /work?rows=100000
   --normal-rate <RPS>        기본값: 5
   --spike-rate <RPS>         기본값: 15
@@ -49,7 +49,6 @@ AWS 클러스터 내부 worker Node에서 k6 Kubernetes Job을 실행합니다.
   --max-vus <수>             기본값: 100
 
 실행 환경 옵션:
-  --job-node <Node명>        k6를 실행할 worker를 직접 지정
   --namespace <이름>         기본값: k8s-project
   --keep-job                 결과 회수 후 Job을 삭제하지 않음
   -h, --help                 도움말
@@ -57,10 +56,10 @@ AWS 클러스터 내부 worker Node에서 k6 Kubernetes Job을 실행합니다.
 예시 — Service A 작업량 보정:
   ./monitoring/k6/run-job.sh \
     --service a \
-    --endpoint '/work?iterations=50000' \
-    --normal-rate 1 --spike-rate 1 --recovery-rate 1 \
+    --endpoint '/work?iterations=25000' \
+    --normal-rate 1 --spike-rate 17 --recovery-rate 1 \
     --normal-seconds 60 --spike-seconds 120 --recovery-seconds 60 \
-    --p95-limit-ms 100 --pre-vus 10 --max-vus 40
+    --p95-limit-ms 200 --pre-vus 10 --max-vus 40
 EOF
 }
 
@@ -138,11 +137,6 @@ while (($# > 0)); do
       MAX_VUS=$2
       shift 2
       ;;
-    --job-node)
-      require_value "$1" "${2-}"
-      JOB_NODE=$2
-      shift 2
-      ;;
     --namespace)
       require_value "$1" "${2-}"
       NAMESPACE=$2
@@ -168,7 +162,7 @@ case "$SERVICE_KEY" in
     SERVICE_NAME="service-a-cpu"
     APP_LABEL="service-a"
     POD_SELECTOR="app=service-a"
-    DEFAULT_ENDPOINT="/work?iterations=50000"
+    DEFAULT_ENDPOINT="/work?iterations=25000"
     DEFAULT_P95_LIMIT_MS=200
     ;;
   b)
@@ -211,13 +205,11 @@ done
 ((MAX_VUS >= PRE_ALLOCATED_VUS)) || fail "--max-vus는 --pre-vus 이상이어야 합니다."
 [[ "$ENDPOINT" != *$'\n'* && "$ENDPOINT" != *'"'* ]] || fail "endpoint에 줄바꿈이나 큰따옴표를 사용할 수 없습니다."
 command -v sudo >/dev/null 2>&1 || fail "sudo 명령을 찾지 못했습니다."
-command -v hostname >/dev/null 2>&1 || fail "hostname 명령을 찾지 못했습니다."
 [[ -f "$SCRIPT_DIR/scenario.js" ]] || fail "scenario.js를 찾지 못했습니다: $SCRIPT_DIR/scenario.js"
 
 KUBECTL=(sudo k3s kubectl)
 "${KUBECTL[@]}" get namespace "$NAMESPACE" >/dev/null
 
-MANAGER_NODE=$(hostname -s)
 mapfile -t TARGET_NODES < <(
   "${KUBECTL[@]}" get pods \
     -n "$NAMESPACE" \
@@ -228,38 +220,15 @@ mapfile -t TARGET_NODES < <(
 
 ((${#TARGET_NODES[@]} > 0)) || fail "$APP_LABEL Pod의 실행 Node를 찾지 못했습니다."
 
-if [[ -z "$JOB_NODE" ]]; then
-  mapfile -t ALL_NODES < <(
-    "${KUBECTL[@]}" get nodes \
-      -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}'
-  )
+mapfile -t MONITORING_NODES < <(
+  "${KUBECTL[@]}" get nodes \
+    -l "$MONITORING_NODE_LABEL" \
+    -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{range .status.conditions[?(@.type=="Ready")]}{.status}{end}{"\n"}{end}' | \
+    awk '$2 == "True" {print $1}' | sort -u
+)
 
-  for node in "${ALL_NODES[@]}"; do
-    [[ "$node" == "$MANAGER_NODE" ]] && continue
-    shared=0
-    for target_node in "${TARGET_NODES[@]}"; do
-      [[ "$node" == "$target_node" ]] && shared=1
-    done
-    if ((shared == 0)); then
-      JOB_NODE=$node
-      break
-    fi
-  done
-
-  if [[ -z "$JOB_NODE" ]]; then
-    for node in "${ALL_NODES[@]}"; do
-      if [[ "$node" != "$MANAGER_NODE" ]]; then
-        JOB_NODE=$node
-        echo "경고: 대상 서비스와 분리된 worker가 없어 $JOB_NODE 를 사용합니다." >&2
-        break
-      fi
-    done
-  fi
-fi
-
-[[ -n "$JOB_NODE" ]] || fail "k6를 실행할 worker Node를 찾지 못했습니다."
-"${KUBECTL[@]}" get node "$JOB_NODE" >/dev/null
-[[ "$JOB_NODE" != "$MANAGER_NODE" ]] || fail "manager Node에서는 k6 Job을 실행하지 않습니다: $JOB_NODE"
+((${#MONITORING_NODES[@]} > 0)) || fail \
+  "측정 도구 Node를 찾지 못했습니다. Node에 $MONITORING_NODE_LABEL 라벨이 필요합니다."
 
 RUN_ID=$(date -u +%Y%m%d-%H%M%S)
 JOB_NAME="k6-${SERVICE_KEY}-${RUN_ID}"
@@ -277,7 +246,7 @@ echo "요청:             $BASE_URL$ENDPOINT"
 echo "부하:             $NORMAL_RATE -> $SPIKE_RATE -> $RECOVERY_RATE RPS"
 echo "구간:             $NORMAL_SECONDS -> $SPIKE_SECONDS -> $RECOVERY_SECONDS 초"
 echo "대상 Service Node: ${TARGET_NODES[*]}"
-echo "k6 Job Node:      $JOB_NODE"
+echo "k6 Node 후보:     ${MONITORING_NODES[*]} ($MONITORING_NODE_LABEL)"
 echo "Job:              $JOB_NAME"
 echo "결과:             $RESULT_DIR/$RESULT_FILE"
 
@@ -307,7 +276,13 @@ spec:
         experiment-service: ${SERVICE_KEY}
     spec:
       restartPolicy: Never
-      nodeName: ${JOB_NODE}
+      nodeSelector:
+        node-role.kubernetes.io/monitoring: "true"
+      tolerations:
+        - key: node-role.kubernetes.io/monitoring
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
       containers:
         - name: k6
           image: ${K6_IMAGE}
@@ -386,7 +361,13 @@ POD_NAME=$("${KUBECTL[@]}" get pod \
   -l "job-name=$JOB_NAME" \
   -o jsonpath='{.items[0].metadata.name}')
 
+JOB_NODE=$("${KUBECTL[@]}" get pod \
+  -n "$NAMESPACE" \
+  "$POD_NAME" \
+  -o jsonpath='{.spec.nodeName}')
+
 echo "k6 Pod:           $POD_NAME"
+echo "k6 Job Node:      $JOB_NODE"
 "${KUBECTL[@]}" get pod -n "$NAMESPACE" "$POD_NAME" -o wide
 echo "k6 실행 완료를 기다립니다. 최대 ${WAIT_TIMEOUT}초..."
 

@@ -172,17 +172,10 @@ volumeMounts: []
   #   mountPath: "/etc/foo"
   #   readOnly: true
 
-nodeSelector: {}
+nodeSelector:
+  node-role.kubernetes.io/app: "true"
 
 tolerations: []
 
-affinity:
-  nodeAffinity:
-    requiredDuringSchedulingIgnoredDuringExecution:
-      nodeSelectorTerms:
-        - matchExpressions:
-            - key: project-node-name
-              operator: In
-              values:
-                - worker1
-                - worker2
+affinity: {}
+histogramBuckets: ""

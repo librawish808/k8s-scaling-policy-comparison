@@ -14,20 +14,22 @@ spec:
         app: service-a
     spec:
       terminationGracePeriodSeconds: 30
-      affinity:
-        nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-              - matchExpressions:
-                  - key: project-node-name
-                    operator: In
-                    values:
-                      - worker1
-                      - worker2
+      nodeSelector:
+        node-role.kubernetes.io/app: "true"
       containers:
         - name: service-a
           image: ghcr.io/ccchosyyy/service-a-cpu:0.2.0
           imagePullPolicy: IfNotPresent
+          {{- if .Values.histogramBuckets }}
+          env:
+            - name: HISTOGRAM_BUCKETS
+              value: {{ .Values.histogramBuckets | quote }}
+          {{- end }}
+          {{- if .Values.histogramBuckets }}
+          env:
+            - name: HISTOGRAM_BUCKETS
+              value: {{ .Values.histogramBuckets | quote }}
+          {{- end }}
           lifecycle:
             preStop:
               exec:

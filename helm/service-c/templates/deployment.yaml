@@ -46,6 +46,10 @@ spec:
               exec:
                 command: ["/bin/sh", "-c", "sleep 5"]
           env:
+            {{- if .Values.histogramBuckets }}
+            - name: HISTOGRAM_BUCKETS
+              value: {{ .Values.histogramBuckets | quote }}
+            {{- end }}
             - name: DB_HOST
               value: "service-c-postgres"
             - name: DB_PORT

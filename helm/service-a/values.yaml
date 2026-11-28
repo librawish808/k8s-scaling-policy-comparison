@@ -174,3 +174,4 @@ nodeSelector: {}
 tolerations: []
 
 affinity: {}
+histogramBuckets: ""

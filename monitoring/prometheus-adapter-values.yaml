@@ -1,0 +1,34 @@
+prometheus:
+  url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local
+  port: 9090
+
+nodeSelector:
+  node-role.kubernetes.io/monitoring: "true"
+
+tolerations:
+  - key: node-role.kubernetes.io/monitoring
+    operator: Equal
+    value: "true"
+    effect: NoSchedule
+
+rules:
+  default: false
+  custom:
+    - seriesQuery: 'db_pool_waiting_requests{namespace!="",pod!=""}'
+      resources:
+        overrides:
+          namespace:
+            resource: namespace
+          pod:
+            resource: pod
+      name:
+        matches: "^db_pool_waiting_requests$"
+        as: "db_pool_waiting_requests"
+      metricsQuery: 'max(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi

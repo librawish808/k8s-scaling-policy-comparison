@@ -1,0 +1,10 @@
+run_id=20261207-043104
+service=service-a-cpu
+endpoint=/work?iterations=25000
+spike_p95_ms=42.734172
+spike_error_rate=0
+dropped_iterations=0
+vus_max=40
+p95_limit_ms=200
+strict_status=PASS
+k6_exit_code=0

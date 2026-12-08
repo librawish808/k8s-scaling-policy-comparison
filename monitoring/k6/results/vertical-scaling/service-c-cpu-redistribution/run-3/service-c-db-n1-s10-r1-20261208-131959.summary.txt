@@ -1,0 +1,10 @@
+run_id=20261208-131959
+service=service-c-db
+endpoint=/work?rows=100000
+spike_p95_ms=27.1490317
+spike_error_rate=0
+dropped_iterations=0
+vus_max=60
+p95_limit_ms=200
+strict_status=PASS
+k6_exit_code=0

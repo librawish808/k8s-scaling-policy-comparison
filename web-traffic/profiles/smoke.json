@@ -1,0 +1,10 @@
+{
+  "name": "smoke",
+  "description": "Short check that the scenario, Job and analysis work. Not part of the comparison.",
+  "seconds": { "normal": 10, "ramp": 10, "spike": 10, "recovery": 10 },
+  "services": {
+    "a": { "normal": 1, "ramp_to": 2, "spike": 2, "recovery": 1, "vus": { "pre": 2, "max": 10 } },
+    "b": { "normal": 1, "ramp_to": 2, "spike": 2, "recovery": 1, "vus": { "pre": 3, "max": 10 } },
+    "c": { "normal": 1, "ramp_to": 2, "spike": 2, "recovery": 1, "vus": { "pre": 2, "max": 10 } }
+  }
+}

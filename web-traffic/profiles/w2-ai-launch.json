@@ -1,0 +1,10 @@
+{
+  "name": "w2-ai-launch",
+  "description": "W2 AI feature launch: inference requests surge, so A (CPU) carries the spike at about twice one Pod's limit. B and C stay moderate.",
+  "seconds": { "normal": 60, "ramp": 120, "spike": 120, "recovery": 120 },
+  "services": {
+    "a": { "normal": 5, "ramp_to": 20, "spike": 40, "recovery": 5, "vus": { "pre": 20, "max": 200 } },
+    "b": { "normal": 2, "ramp_to": 4, "spike": 8, "recovery": 2, "vus": { "pre": 15, "max": 80 } },
+    "c": { "normal": 2, "ramp_to": 5, "spike": 10, "recovery": 2, "vus": { "pre": 10, "max": 100 } }
+  }
+}

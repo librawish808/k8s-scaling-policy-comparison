@@ -1,0 +1,10 @@
+{
+  "name": "w1-shopping-event",
+  "description": "W1 shopping event: list/search/order requests surge, so C (DB) carries the spike. A and B stay within one Pod.",
+  "seconds": { "normal": 60, "ramp": 120, "spike": 120, "recovery": 120 },
+  "services": {
+    "a": { "normal": 2, "ramp_to": 5, "spike": 8, "recovery": 2, "vus": { "pre": 5, "max": 60 } },
+    "b": { "normal": 2, "ramp_to": 4, "spike": 8, "recovery": 2, "vus": { "pre": 15, "max": 80 } },
+    "c": { "normal": 2, "ramp_to": 12, "spike": 22, "recovery": 2, "vus": { "pre": 20, "max": 250 } }
+  }
+}

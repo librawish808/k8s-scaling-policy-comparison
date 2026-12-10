@@ -1,0 +1,8 @@
+{
+  "name": "warmup-c",
+  "description": "C cache warm-up after PostgreSQL restart (Service C web validation guide, section 6). Not part of the comparison.",
+  "seconds": { "normal": 60, "ramp": 0, "spike": 120, "recovery": 60 },
+  "services": {
+    "c": { "normal": 1, "ramp_to": 0, "spike": 14, "recovery": 1, "vus": { "pre": 20, "max": 150 } }
+  }
+}

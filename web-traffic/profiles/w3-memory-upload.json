@@ -1,0 +1,10 @@
+{
+  "name": "w3-memory-upload",
+  "description": "W3 upload event: uploads surge, so B (memory) carries the spike. A and C stay within one Pod.",
+  "seconds": { "normal": 60, "ramp": 120, "spike": 120, "recovery": 120 },
+  "services": {
+    "a": { "normal": 2, "ramp_to": 5, "spike": 8, "recovery": 2, "vus": { "pre": 5, "max": 60 } },
+    "b": { "normal": 5, "ramp_to": 15, "spike": 35, "recovery": 5, "vus": { "pre": 50, "max": 250 } },
+    "c": { "normal": 2, "ramp_to": 5, "spike": 10, "recovery": 2, "vus": { "pre": 10, "max": 80 } }
+  }
+}

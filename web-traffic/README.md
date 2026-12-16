@@ -31,7 +31,7 @@ A·B·C 단독 실험에서 얻은 "병목별 정책" 규칙표가 실제와 비
 | `baseline` (기존) | CPU HPA 60% | CPU HPA 60% | CPU HPA 60% | 500m |
 | `proposed` (제안) | CPU HPA 60% | 메모리 HPA 35% | DB 지표 HPA(`db_pool_waiting_requests` Pod 평균 1) | 1000m |
 
-모두 최소 1 / 최대 5. HPA 이름이 기존 HPA와 같아(`service-{a,b,c}-hpa`) 적용하면 덮어씁니다. B는 두 조합 모두 메모리 예산이 있는 `service-b-memory:0.3.0`이어야 합니다. `proposed`는 Prometheus Adapter(`monitoring/prometheus-adapter-values.yaml`)가 필요합니다.
+모두 최소 1 / 최대 5. `proposed-a3`는 `proposed`에서 A의 최소 Pod만 3으로 바꾼 조합입니다(W2 개선 확인). `run.sh`는 각 HPA의 최소 Pod 수가 될 때까지 기다립니다. HPA 이름이 기존 HPA와 같아(`service-{a,b,c}-hpa`) 적용하면 덮어씁니다. B는 두 조합 모두 메모리 예산이 있는 `service-b-memory:0.3.0`이어야 합니다. `proposed`는 Prometheus Adapter(`monitoring/prometheus-adapter-values.yaml`)가 필요합니다.
 
 ## 4. 실행 (manager 노드, repo 최상위에서)
 

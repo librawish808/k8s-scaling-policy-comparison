@@ -44,11 +44,13 @@ if [[ -n "$("${K[@]}" get pods -l app=k6-load-test --field-selector=status.phase
 fi
 
 if ((WAIT_SCALE_IN)); then
-  echo "A, B, C가 Pod 1개로 돌아올 때까지 기다립니다(최대 15분)..."
+  # Each service must be back at its HPA minReplicas (1 unless the policy says otherwise).
+  want=$(for s in a b c; do m=$("${K[@]}" get hpa "service-$s-hpa" -o jsonpath='{.spec.minReplicas}' 2>/dev/null || true); printf '%s %s ' "${m:-1}" "${m:-1}"; done)
+  echo "A, B, C가 최소 Pod 수로 돌아올 때까지 기다립니다(최대 15분): $want"
   for i in $(seq 1 180); do
     counts=$(for s in a b c; do "${K[@]}" get deploy "service-$s" -o jsonpath='{.status.replicas}{" "}{.status.readyReplicas}{" "}'; done)
-    [[ "$counts" == "1 1 1 1 1 1 " ]] && break
-    ((i == 180)) && fail "Pod 수가 1로 돌아오지 않았습니다: $counts"
+    [[ "$counts" == "$want" ]] && break
+    ((i == 180)) && fail "Pod 수가 최소값으로 돌아오지 않았습니다: $counts (기대 $want)"
     sleep 5
   done
   sleep 30

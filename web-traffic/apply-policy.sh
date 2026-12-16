@@ -2,6 +2,7 @@
 # Apply one policy combination for the web traffic validation.
 #   ./web-traffic/apply-policy.sh baseline   # CPU HPA 60% for A, B, C + PostgreSQL CPU 500m
 #   ./web-traffic/apply-policy.sh proposed   # A CPU HPA 60%, B memory HPA 35%, C DB HPA (pool wait 1) + PostgreSQL CPU 1000m
+#   ./web-traffic/apply-policy.sh proposed-a3  # same as proposed, but Service A minReplicas 3
 # Both combinations restart PostgreSQL and Service C so that every run starts from the same cache state.
 # The first run saves the current HPAs and PostgreSQL CPU to state/original/ for restore.sh.
 set -euo pipefail
@@ -13,11 +14,11 @@ K=("${KUBECTL[@]}" -n "$NAMESPACE")
 POLICY=${1:-}
 
 fail() { echo "오류: $*" >&2; exit 1; }
-[[ "$POLICY" == baseline || "$POLICY" == proposed ]] || fail "사용법: $0 <baseline|proposed>"
+[[ "$POLICY" == baseline || "$POLICY" == proposed || "$POLICY" == proposed-a3 ]] || fail "사용법: $0 <baseline|proposed|proposed-a3>"
 POLICY_DIR="$SCRIPT_DIR/policies/$POLICY"
 PG_CPU=$(tr -d '[:space:]' < "$POLICY_DIR/postgres-cpu")
 
-if [[ "$POLICY" == proposed ]]; then
+if [[ "$POLICY" == proposed* ]]; then
   available=$("${KUBECTL[@]}" get apiservice v1beta1.custom.metrics.k8s.io \
     -o jsonpath='{.status.conditions[?(@.type=="Available")].status}' 2>/dev/null || true)
   [[ "$available" == True ]] || fail "사용자 정의 메트릭 API가 없습니다. Prometheus Adapter(monitoring/prometheus-adapter-values.yaml)가 필요합니다."
@@ -54,7 +55,7 @@ STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 "${K[@]}" rollout restart deployment/service-c
 "${K[@]}" rollout status deployment/service-c --timeout=180s
 
-if [[ "$POLICY" == proposed ]]; then
+if [[ "$POLICY" == proposed* ]]; then
   echo "C HPA 지표가 숫자로 보일 때까지 기다립니다..."
   for _ in $(seq 1 60); do
     t=$("${K[@]}" get hpa service-c-hpa --no-headers | awk '{print $3}')

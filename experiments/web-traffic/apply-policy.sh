@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Apply one policy combination for the web traffic validation.
-#   ./web-traffic/apply-policy.sh baseline   # CPU HPA 60% for A, B, C + PostgreSQL CPU 500m
-#   ./web-traffic/apply-policy.sh proposed   # A CPU HPA 60%, B memory HPA 35%, C DB HPA (pool wait 1) + PostgreSQL CPU 1000m
-#   ./web-traffic/apply-policy.sh proposed-a3  # same as proposed, but Service A minReplicas 3
+#   ./experiments/web-traffic/apply-policy.sh baseline   # CPU HPA 60% for A, B, C + PostgreSQL CPU 500m
+#   ./experiments/web-traffic/apply-policy.sh proposed   # A CPU HPA 60%, B memory HPA 35%, C DB HPA (pool wait 1) + PostgreSQL CPU 1000m
+#   ./experiments/web-traffic/apply-policy.sh proposed-a3  # same as proposed, but Service A minReplicas 3
 # Both combinations restart PostgreSQL and Service C so that every run starts from the same cache state.
 # The first run saves the current HPAs and PostgreSQL CPU to state/original/ for restore.sh.
 set -euo pipefail
@@ -68,4 +68,4 @@ fi
 "${K[@]}" get deploy service-c-postgres \
   -o jsonpath='postgres cpu={.spec.template.spec.containers[?(@.name=="postgres")].resources.limits.cpu}{"\n"}'
 echo "$POLICY $STAMP" > "$SCRIPT_DIR/state/current-policy"
-echo "다음: C warm-up → ./web-traffic/run.sh --profile web-traffic/profiles/warmup-c.json --tag warmup --align none"
+echo "다음: C warm-up → ./experiments/web-traffic/run.sh --profile experiments/web-traffic/profiles/warmup-c.json --tag warmup --align none"

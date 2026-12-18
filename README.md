@@ -11,14 +11,14 @@ CPU/메모리/DB 중심 서비스를 Kubernetes에서 함께 운영하며, 서�
 | `nodeports/` | 외부 확인용 NodePort Service |
 | `policies/hpa/` | CPU·메모리·DB 지표 HPA 정책 |
 | `monitoring/` | k6 부하 스크립트, Prometheus 설정, Grafana 대시보드 |
-| `web-traffic/` | 혼합 트래픽 검증 스크립트와 정책 조합 |
+| `experiments/web-traffic/` | 혼합 트래픽 검증 스크립트와 정책 조합 |
 | `experiments/memory-hpa/` | 메모리 HPA 실험 실행 스크립트 |
 
 ## 실행 방법
 
 - 모니터링과 부하 테스트: [`monitoring/README.md`](monitoring/README.md)
 - 수직 확장 실험: [`monitoring/VERTICAL_SCALING_GUIDE.md`](monitoring/VERTICAL_SCALING_GUIDE.md)
-- 혼합 트래픽 검증: [`web-traffic/README.md`](web-traffic/README.md)
+- 혼합 트래픽 검증: [`experiments/web-traffic/README.md`](experiments/web-traffic/README.md)
 - 메모리 HPA 실험: [`experiments/memory-hpa/README.md`](experiments/memory-hpa/README.md)
 
 ## Grafana

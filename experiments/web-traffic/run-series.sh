@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run several web traffic tests in order. Each item is POLICY:PROFILE_NAME:TAG, for example
-#   ./web-traffic/run-series.sh baseline:w1-shopping-event:BW1-1 proposed:w1-shopping-event:PW1-1
+#   ./experiments/web-traffic/run-series.sh baseline:w1-shopping-event:BW1-1 proposed:w1-shopping-event:PW1-1
 # For each item: apply-policy.sh POLICY (restarts PostgreSQL and C) -> C warm-up -> run.sh (waits for 1 Pod each, starts at :45).
 # The series log goes to results/series-<time>.log. restore.sh is NOT run at the end; run it yourself when finished.
 set -uo pipefail

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run W3 items in order, then restore Service B. Each item is ARM:TAG.
-#   ./web-traffic/run-w3.sh base:BW3-1 min2:MW3-1 v768:PW3-1
+#   ./experiments/web-traffic/run-w3.sh base:BW3-1 min2:MW3-1 v768:PW3-1
 set -uo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)

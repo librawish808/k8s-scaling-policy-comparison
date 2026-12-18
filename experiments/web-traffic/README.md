@@ -37,25 +37,25 @@ A·B·C 단독 실험에서 얻은 "병목별 정책" 규칙표가 실제와 비
 
 ```bash
 # 한 회차: 정책 적용(PostgreSQL·C 재시작) → C warm-up → 본 실행
-./web-traffic/apply-policy.sh baseline
-./web-traffic/run.sh --profile web-traffic/profiles/warmup-c.json --tag warmup --align none
-./web-traffic/run.sh --profile web-traffic/profiles/w1-shopping-event.json --tag BW1-1
+./experiments/web-traffic/apply-policy.sh baseline
+./experiments/web-traffic/run.sh --profile experiments/web-traffic/profiles/warmup-c.json --tag warmup --align none
+./experiments/web-traffic/run.sh --profile experiments/web-traffic/profiles/w1-shopping-event.json --tag BW1-1
 
 # 여러 회차를 순서대로 (조합을 번갈아)
-./web-traffic/run-series.sh \
+./experiments/web-traffic/run-series.sh \
   baseline:w1-shopping-event:BW1-1 proposed:w1-shopping-event:PW1-1 \
   baseline:w2-ai-launch:BW2-1 proposed:w2-ai-launch:PW2-1
 
 # 끝나면 원래 HPA와 PostgreSQL CPU로 복구
-./web-traffic/restore.sh
+./experiments/web-traffic/restore.sh
 ```
 
-- `apply-policy.sh`는 처음 실행할 때 현재 HPA와 PostgreSQL CPU를 `web-traffic/state/original/`에 저장하고, `restore.sh`가 이것으로 되돌립니다.
+- `apply-policy.sh`는 처음 실행할 때 현재 HPA와 PostgreSQL CPU를 `experiments/web-traffic/state/original/`에 저장하고, `restore.sh`가 이것으로 되돌립니다.
 - 두 조합 모두 PostgreSQL을 한 번 새로 띄우고 C를 다시 시작한 뒤 같은 warm-up(C만 1 → 14 → 1 req/s)을 합니다(캐시 상태 통제).
 - `run.sh`는 A·B·C가 Pod 1개로 돌아온 뒤 30초 기다렸다가 시작합니다.
-- 짧은 동작 확인: `./web-traffic/run.sh --profile web-traffic/profiles/smoke.json --tag smoke --align none --no-wait-scale-in`
+- 짧은 동작 확인: `./experiments/web-traffic/run.sh --profile experiments/web-traffic/profiles/smoke.json --tag smoke --align none --no-wait-scale-in`
 
-## 5. 결과 파일 (`web-traffic/results/<tag>-<run id>.*`)
+## 5. 결과 파일 (`experiments/web-traffic/results/<tag>-<run id>.*`)
 
 | 파일 | 내용 |
 | --- | --- |
@@ -66,4 +66,4 @@ A·B·C 단독 실험에서 얻은 "병목별 정책" 규칙표가 실제와 비
 | `.events.txt` | HPA 확장·축소, `FailedScheduling`, OOM 이벤트 |
 | `.log` | k6 로그 |
 
-`python3 web-traffic/analyze.py <json> <watch.txt>`로 요약을 다시 만들 수 있습니다. Grafana 캡처(서비스/HPA, 서비스 상세, Node 자원)는 `.hpa.txt`의 시작·끝 시각으로 찾습니다.
+`python3 experiments/web-traffic/analyze.py <json> <watch.txt>`로 요약을 다시 만들 수 있습니다. Grafana 캡처(서비스/HPA, 서비스 상세, Node 자원)는 `.hpa.txt`의 시작·끝 시각으로 찾습니다.

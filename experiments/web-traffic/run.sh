@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Run one web traffic test as a k6 Kubernetes Job on the measurement node (worker4).
-#   ./web-traffic/run.sh --profile web-traffic/profiles/w1-shopping-event.json --tag BW1-1
+#   ./experiments/web-traffic/run.sh --profile experiments/web-traffic/profiles/w1-shopping-event.json --tag BW1-1
 # Options:
 #   --profile <json>      traffic profile (required)
 #   --tag <name>          run label used in file names (required)
 #   --align <second|none> start when the UTC second equals this value (default 45: spike also starts at :45)
 #   --no-wait-scale-in    do not wait for A, B and C to be back at 1 Pod before starting
 #   --keep-job            keep the Job after copying results
-# Results: web-traffic/results/<tag>-<run id>.{json,log,watch.txt,events.txt,hpa.txt,summary.md}
+# Results: experiments/web-traffic/results/<tag>-<run id>.{json,log,watch.txt,events.txt,hpa.txt,summary.md}
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)

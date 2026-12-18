@@ -31,3 +31,13 @@ AWS 공용 Grafana의 `서비스 부하 및 Pod 모니터링` 대시보드에서
 ```text
 http://15.135.164.99:30300/d/team09-load-monitoring/5f98f59
 ```
+
+## 프로젝트 최종 제출 문서
+
+| 구분 | 문서 |
+|---|---|
+| 사용자 매뉴얼 | [USER_MANUAL.md](docs/USER_MANUAL.md) |
+| 시스템 설치 및 운영 매뉴얼 | [INSTALLATION_OPERATION_MANUAL.md](docs/INSTALLATION_OPERATION_MANUAL.md) |
+| 전체 확장 정책 통합 실험 가이드 | [EXPERIMENT_GUIDE.md](experiments/EXPERIMENT_GUIDE.md) |
+| 전체 실험 결과 | [실험 결과 목록](experiments/README.md) |
+| 소스코드 | [프로젝트 저장소](https://github.com/librawish808/k8s-scaling-policy-comparison) |

@@ -11,8 +11,11 @@ CPU/메모리/DB 중심 서비스를 Kubernetes에서 함께 운영하며, 서�
 | `nodeports/` | 외부 확인용 NodePort Service |
 | `policies/hpa/` | CPU·메모리·DB 지표 HPA 정책 |
 | `monitoring/` | k6 부하 스크립트, Prometheus 설정, Grafana 대시보드 |
-| `experiments/web-traffic/` | 혼합 트래픽 검증 스크립트와 정책 조합 |
-| `experiments/memory-hpa/` | 메모리 HPA 실험 실행 스크립트 |
+| `experiments/` | 서비스별 실험 결과와 혼합 트래픽·메모리 HPA 실험 스크립트 ([목록](experiments/README.md)) |
+
+## 실험 결과
+
+[`experiments/README.md`](experiments/README.md)에 서비스별로 정리했습니다.
 
 ## 실행 방법
 

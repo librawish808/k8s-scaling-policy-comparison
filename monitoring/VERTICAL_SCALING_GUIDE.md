@@ -248,9 +248,9 @@ Grafana의 서버 측 지표는 병목 및 자원 사용 분석에 활용한다.
 
 기존 수직 자원 조정 결과는 다음 경로에 보존되어 있다.
 
-monitoring/k6/results/vertical-scaling/
+experiments/service-a|b|c/vertical-scaling/
 
-5개 조건별 3회 반복 결과와 실험 결과 README를 포함한다.
+5개 조건별 3회 반복 결과와 전체 비교는 experiments/vertical-scaling.md에 있다.
 재실험 시 기존 결과 파일을 덮어쓰지 않는다.
 
 ## 11. 실험 종료 및 원복

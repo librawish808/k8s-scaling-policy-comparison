@@ -1,0 +1,54 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"autoscaling/v2","kind":"HorizontalPodAutoscaler","metadata":{"annotations":{},"name":"service-b-hpa","namespace":"k8s-project"},"spec":{"maxReplicas":5,"metrics":[{"resource":{"name":"memory","target":{"averageUtilization":35,"type":"Utilization"}},"type":"Resource"}],"minReplicas":1,"scaleTargetRef":{"apiVersion":"apps/v1","kind":"Deployment","name":"service-b"}}}
+  creationTimestamp: "2026-12-09T17:52:15Z"
+  generation: 1
+  name: service-b-hpa
+  namespace: k8s-project
+  resourceVersion: "850930"
+  uid: 6e897152-3480-4e52-9681-8251a4eb486c
+spec:
+  maxReplicas: 5
+  metrics:
+  - resource:
+      name: memory
+      target:
+        averageUtilization: 35
+        type: Utilization
+    type: Resource
+  minReplicas: 1
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: service-b
+status:
+  conditions:
+  - lastTransitionTime: "2026-12-09T17:52:15Z"
+    message: recommended size matches current size
+    reason: ReadyForNewScale
+    status: "True"
+    type: AbleToScale
+  - lastTransitionTime: "2026-12-09T17:52:15Z"
+    message: the HPA was able to successfully calculate a replica count from memory
+      resource utilization (percentage of request)
+    reason: ValidMetricFound
+    status: "True"
+    type: ScalingActive
+  - lastTransitionTime: "2026-12-09T17:52:15Z"
+    message: the desired count is within the acceptable range
+    reason: DesiredWithinRange
+    status: "False"
+    type: ScalingLimited
+  currentMetrics:
+  - resource:
+      current:
+        averageUtilization: 7
+        averageValue: 40840Ki
+      name: memory
+    type: Resource
+  currentReplicas: 1
+  desiredReplicas: 1
+  observedGeneration: 1

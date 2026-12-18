@@ -1,0 +1,10 @@
+run_id=20261209-100745
+service=service-b-memory
+endpoint=/work?size_mb=20
+spike_p95_ms=1525.7574453999955
+spike_error_rate=0.00012020675561966583
+dropped_iterations=81
+vus_max=170
+p95_limit_ms=2000
+strict_status=FAIL
+k6_exit_code=99

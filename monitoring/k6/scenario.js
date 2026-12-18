@@ -25,6 +25,8 @@ const P95_LIMIT_MS = Number(__ENV.P95_LIMIT_MS || 1000);
 const RESULT_FILE = __ENV.RESULT_FILE || `results/${SERVICE_NAME}-scenario-summary.json`;
 
 export const options = {
+  // New connection per request so Pods added by HPA receive traffic (decision 16, 2026-12-09).
+  noConnectionReuse: true,
   scenarios: {
     normal: {
       executor: 'constant-arrival-rate',

@@ -21,13 +21,9 @@ kubelet/cAdvisor ─────────────────────
   - `scenario.js`: 정상 → 급증 → 복귀 부하 실행
   - `run-smoke.ps1`, `run-scenario.ps1`: PowerShell 실행 스크립트
   - `run-job.sh`: AWS worker Node에서 Kubernetes k6 Job 실행 및 결과 회수
-- `monitoring/EXPERIMENT_GUIDE.md`: C1 조건, 고정 Pod·HPA 비교, 반복·캡처·복구 절차
 - `monitoring/grafana/`: 데이터 소스 설정과 기본 대시보드 JSON
 - `monitoring/service-metrics.yaml`: A·B·C 메트릭 Service와 ServiceMonitor
 - `monitoring/values.yaml`: kube-prometheus-stack 설치 설정
-- `monitoring/prometheus.yml`: 단일 Pod 예비 확인용 로컬 Prometheus 수집 설정
-- `monitoring/docker-compose.yml`: 선택적으로 사용하는 로컬 Prometheus·Grafana 환경
-- `monitoring/mock/`: 실제 서비스 없이 도구 연결만 확인할 때 사용하는 선택적 Mock API
 
 ## 1. 서비스 접속 확인
 
@@ -84,23 +80,7 @@ kubectl apply -f .\monitoring\service-metrics.yaml
 - 실행 중인 Pod 수
 - 서비스 C의 애플리케이션 Pod와 PostgreSQL Pod 자원 사용량
 
-### 선택 사항: 로컬 Prometheus
-
-단일 Pod 연결 확인이나 클러스터 모니터링 장애 시에는 `monitoring/prometheus.yml`의 정적 대상을 사용할 수 있습니다.
-
-```yaml
-- job_name: service-a-cpu
-  scheme: http
-  metrics_path: /metrics
-  static_configs:
-    - targets: ["<TAILSCALE_IP>:<NODEPORT>"]
-      labels:
-        service: service-a-cpu
-```
-
-이 방식은 NodePort 뒤의 Pod를 개별 식별하기 어려우므로 HPA 정책 비교의 주 수집 방식으로 사용하지 않습니다.
-
-## 3. Grafana 접속과 로컬 모니터링 환경
+## 3. Grafana 접속
 
 ### 원격 Grafana
 
@@ -148,22 +128,6 @@ sudo k3s kubectl label node ip-172-31-4-204 node-role.kubernetes.io/monitoring=t
 `monitoring/values.yaml`의 `kube-state-metrics.metricLabelsAllowlist`는 이 라벨만 Prometheus의 `kube_node_labels` 메트릭으로 노출합니다. Helm으로 모니터링 스택을 재배포할 때도 이 values 파일을 함께 적용해야 별칭이 유지됩니다.
 
 같은 원격 Grafana에 로그인한 팀원은 별도 Import 없이 대시보드를 볼 수 있습니다. 계정 정보는 저장소에 기록하지 않고 팀 내부에서 별도로 공유합니다.
-
-### 선택 사항: 로컬 Prometheus·Grafana
-
-Docker Desktop을 실행한 뒤 프로젝트 루트에서 다음 명령을 실행합니다.
-
-```powershell
-docker compose -f .\monitoring\docker-compose.yml up -d
-docker compose -f .\monitoring\docker-compose.yml restart prometheus
-```
-
-- Prometheus: `http://localhost:9090`
-- Prometheus Targets: `http://localhost:9090/targets`
-- Grafana: `http://localhost:3000`
-- Grafana 초기 계정: `admin / admin`
-
-테스트 전에 Prometheus Targets에서 대상 서비스가 `UP`인지 확인합니다.
 
 ## 4. Smoke 테스트
 
@@ -304,23 +268,3 @@ GitHub에 JSON을 올리는 것만으로 Grafana에 자동 반영되지는 않�
 - Pod 수, CPU·메모리 사용량과 HPA 설정
 
 Grafana의 서버 처리시간은 애플리케이션 내부 지표이며, k6 응답시간은 네트워크와 애플리케이션 대기시간까지 포함합니다. SLO 통과 여부는 k6의 급증 구간 p95·오류율·dropped iteration을 우선 사용하고, Prometheus 지표는 원인 분석에 사용합니다.
-
-## 9. 선택 사항: 로컬 Mock API
-
-Kubernetes 서비스에 접속할 수 없을 때 k6·Prometheus·Grafana 자체 동작만 확인하는 용도입니다.
-
-```powershell
-python .\monitoring\mock\mock_server.py --port 8000
-.\monitoring\k6\run-smoke.ps1
-.\monitoring\k6\run-scenario.ps1
-```
-
-Mock 결과는 실제 서비스 성능 분석에 사용하지 않습니다.
-
-## 종료
-
-```powershell
-docker compose -f .\monitoring\docker-compose.yml down
-```
-
-Prometheus와 Grafana 데이터는 Docker 볼륨에 유지됩니다. 데이터까지 삭제하는 `down -v`는 초기화가 필요한 경우에만 사용합니다.

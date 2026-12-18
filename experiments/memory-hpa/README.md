@@ -2,7 +2,7 @@
 
 담당: 조상윤. 메모리가 병목인 서비스 B에 메모리 HPA가 맞는지, 그리고 CPU·DB가 병목인 A·C에는 맞지 않는지 확인합니다.
 
-## 이 브랜치에서 바꾼 것
+## 실험에 적용한 설정
 
 | 파일 | 변경 | 이유 |
 | --- | --- | --- |
@@ -16,7 +16,7 @@
 ## 실행 (manager, repo 최상위)
 
 ```bash
-git fetch origin && git switch exp/memory-hpa && git pull
+git switch main && git pull
 sudo k3s kubectl -n k8s-project get deploy service-b -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'   # 0.3.0 확인
 
 ./experiments/memory-hpa/run-series.sh check        # 조회만: 이미지, HPA, 쉬는 상태 메모리, 노드
